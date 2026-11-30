@@ -541,10 +541,15 @@ define({
       const hits = chart.hits;
       const high = hits.filter((h) => h.severity === 'high');
       if (hits.length) {
+        const [primaryChart, dispersionChart] = chart.chart.chart.split('-');
+        const labels = hits.map(({ rule, series }) => {
+          const chartType = series === 'dispersion' ? dispersionChart : primaryChart;
+          return (chartType === 'Xbar' ? 'X̄' : chartType) + ' 图准则 ' + rule;
+        });
         risks.push({
           风险源: '@SPC 判异', 对象: ch.id + ' ' + ch.name, 车间: ch.workshop, 产品: ch.model,
           等级: high.length ? 'A' : 'B',
-          描述: '命中 ' + hits.length + ' 条判异准则：' + hits.map((h) => '准则' + h.rule).join('、'),
+          描述: '命中 ' + hits.length + ' 项判异：' + labels.join('、'),
           数据支撑: '近' + days + '日 ' + rows.length + ' 个测量值，控制限 ' + chart.limits.lcl.toFixed(3) + '~' + chart.limits.ucl.toFixed(3),
           建议动作: high.length ? '立即升级 QRQC，锁定失控起点并做批次比对' : '纳入班次跟踪，若连续 2 日不恢复则升级',
         });

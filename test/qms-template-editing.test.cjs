@@ -37,6 +37,34 @@ test('dispersion excursions affect SPC status, retain their values and map to th
   assert.equal(chart.点位明细.at(-1).判异,false);
 });
 
+test('risk scan identifies each chart when rule 1 hits both I and MR', () => {
+  const store = require('../src/lib/store');
+  const { registry } = require('../src/agent');
+  const previous = store.db;
+  const charId = 'SPC-TEST';
+  try {
+    store.db = {
+      ...previous,
+      spcChars: [{ id: charId, name: '测试特性', controlMethod: 'I-MR', workshop: '测试车间', model: '测试产品' }],
+      measurements: Array.from({ length: 9 }, (_, i) => ({
+        id: String(i),
+        charId,
+        ts: new Date(Date.UTC(2026, 10, 29, 12, 0, i)).toISOString(),
+        value: i === 4 ? 12 : 10 + (i % 3) * 0.01,
+      })),
+      defects: [],
+      projects: [],
+      issues: [],
+    };
+    const result = registry.get('aqi_risk_scan').run({ days: 7, asOf: '2026-11-30T12:00:00.000Z' });
+    assert.equal(result.风险总数, 1);
+    assert.equal(result.A级风险, 1);
+    assert.equal(result.风险清单[0].描述, '命中 2 项判异：I 图准则 1、MR 图准则 1');
+  } finally {
+    store.db = previous;
+  }
+});
+
 function packageOf(files) {
   return office.zipWrite(Object.entries(files).map(([name,data]) => ({name,data})));
 }
