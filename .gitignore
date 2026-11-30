@@ -1,0 +1,16 @@
+node_modules/
+coverage/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.tgz
+*.qipbackup
+*.log
+.env
+.env.*
+.npmrc
+/data/
+/reports/
+/uploads/

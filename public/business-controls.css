@@ -1,0 +1,9 @@
+.qip-business-form { display: grid; gap: 12px; }
+.qip-business-field { display: grid; gap: 5px; font-size: 13px; margin-bottom: 6px; }
+.qip-business-field select[multiple] { min-height: 74px; }
+.qip-business-form > button { justify-self: end; }
+.qip-business-error { color: #a32126; margin: 0; }
+.qip-business-error:empty { display: none; }
+.qip-business-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.qip-business-field[hidden] { display:none; }
+.qip-business-event { border-top: 1px solid #e3eaf5; padding-block: 8px; }
