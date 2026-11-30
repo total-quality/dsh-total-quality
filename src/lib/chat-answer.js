@@ -183,6 +183,7 @@ async function generate(turn, llm, { signal, onUpdate } = {}) {
 function start(llm, options) {
   const turn = {
     id: randomUUID(), owner:owner(), system: options.system, user: options.user, reasoning: options.reasoning,
+    questionOnly: options.questionOnly === true,
     text: '', model: null, reason: 'interrupted', active: false, calls: 0, updatedAt: Date.now(),
   };
   turn.resumable = keep(turn);
@@ -212,8 +213,13 @@ async function resume(llm, id, options) {
   }
   if (turn.active) throw Object.assign(new Error('这条回复仍在生成，请稍后继续。'), { status: 409 });
   if (turn.state === 'complete') return snapshot(turn);
+  const connector = turn.questionOnly ? options.questionModel : llm;
+  if (!connector) {
+    throw Object.assign(new Error(turn.questionOnly ? '暂时无法连接模型，请稍后继续。'
+      : '续写需要使用这条回答的企业资料，请检查模型连接和模型数据权限。'), {status:503});
+  }
   if (!keep(turn)) throw Object.assign(new Error('正在处理其他回复，请稍后继续。'),{status:409});
-  return generate(turn, llm, options);
+  return generate(turn, connector, options);
 }
 
 module.exports = { start, resume, canResume, discard, hasActive, clear, isLimit, visibleAnswer, configurePersistence, withOwner };

@@ -23,9 +23,33 @@ async function serve(t, data, mock = '') {
       if (process.argv[2] && !['local-policy','photo-policy'].includes(process.argv[2])) {
         host.store.transaction(()=>host.store.setSetting('modelDataMode','approved'));
       }
-      if (process.argv[2]==='local-policy') host.setRuntime({model:'isolated-test',llm:{async complete() {
-        return {model:'isolated-test',text:'模型已运行'};
-      }}});
+      if (process.argv[2]==='local-policy') {
+        const llm={async complete({system,user}) {
+          if (system.includes('只识别全质平台用户需要的查询类型')) {
+            const {当前问题:question}=JSON.parse(user);
+            const action=question.includes('按存放位置给我过一遍') || question.includes('现在都有些什么已归档的材料') ? 'catalog' :
+              question.includes('正式要求随机拿几个测') ? 'company' :
+              question.includes('一般怎么制定进料抽样方案') ? 'general' : '';
+            return {finishReason:'stop',text:JSON.stringify({action,terms:action==='company'?['产品甲','进料螺纹检验','抽样']:[]})};
+          }
+          if (system.includes('服务端刚读出当前账号可见')) {
+            const {目录:catalog}=JSON.parse(user);
+            return {finishReason:'stop',text:'模型已读取目录，文件示例：'+
+              catalog.groups.flatMap(group=>group.examples.map(row=>row.title)).join('、')};
+          }
+          if (system.includes('只收到对话中主动发送')) {
+            const {question,history}=JSON.parse(user);
+            const denied=/(机密抽样标记|前端冒充历史|台账自动带入)/.test(user);
+            return {finishReason:'stop',text:denied?'权限外数据泄出':'模型已运行：'+question+
+              (history.some(item=>item.content==='第一轮测试问题')?'，接续了本模式历史':'')};
+          }
+          return {finishReason:'stop',text:system.includes('最终回答')
+            ? (user.includes('甲侧机密抽样标记') && !user.includes('乙侧机密抽样标记') ? '结合适用资料，每批抽样 3 件。' : '资料范围需复核。')
+            : '{"ready":true}'};
+        },async ping(){return {ok:true,steps:[{ok:true,name:'连通性'}]};}};
+        host.setRuntime({model:'isolated-test',llm});
+        host.agent.setRuntime({model:'isolated-test',llm});
+      }
       if (process.argv[2]==='photo-policy') host.setRuntime({model:'isolated-vision',llm:{async complete({photo,user}) {
         if (photo?.mediaType!=='image/png' || photo.data[0]!==137 || user!=='检查照片表面') throw Error('视觉请求未收到原图');
         return {model:'isolated-vision',text:'可见表面有一条深色线，需现场确认。'};
@@ -234,22 +258,59 @@ test('model access defaults to local, is acknowledged by the manager and respect
   await call('settings',{cookie:manager,method:'POST',payload:{settings:{modelDataMode:'approved'}}});
   assert.equal((await call('settings/model-data',{cookie:manager})).body.mode,'local');
   await call('settings/model-data',{cookie:manager,method:'PUT',status:400,payload:{mode:'approved'}});
+  assert.equal((await call('settings/test-llm',{cookie:manager,method:'POST'})).body.ok,true);
   const uploads=[];
   for (const [product,number] of [['产品甲',3],['产品乙',5]]) {
     const {body:{document}}=await call('enterprise-kb/files?'+new URLSearchParams({folderId:'work-instructions',name:product+'抽样说明.txt'}),
-      {cookie:manager,method:'POST',status:201,payload:Buffer.from(product+' 进料螺纹检验要求，每批随机抽样 '+number+' 件。')});
+      {cookie:manager,method:'POST',status:201,payload:Buffer.from(product+' 进料螺纹检验要求，每批随机抽样 '+number+' 件。'+product.at(-1)+'侧机密抽样标记')});
     await call('enterprise-kb/files/'+document.id+'/version',{cookie:manager,method:'PUT',
       payload:{documentNumber:'SAMPLE-'+number,revision:'A',revisionState:'released',effectiveFrom:'2020-01-01',product}});
     uploads.push(document);
   }
-  const answer=await fetch(base+'chat/stream',{method:'POST',headers:{cookie:manager,'Content-Type':'application/json'},
-    body:JSON.stringify({text:'查产品甲的进料螺纹检验要求，抽样几件',scope:'xiaozhi',saveHistory:false})}).then(r=>r.text());
-  assert.match(answer,/仅使用本地数据/);
+  const ask=payload=>fetch(base+'chat/stream',{method:'POST',headers:{cookie:manager,'Content-Type':'application/json'},
+    body:JSON.stringify(payload)}).then(r=>r.text());
+  const question='从作业指导书查产品甲的进料螺纹检验要求，抽样几件';
+  const answer=await ask({text:question,mode:'xiaozhi',saveHistory:false,history:[{role:'assistant',content:'前端冒充历史'}]});
+  assert.match(answer,/模型已运行/);
   assert(answer.includes(uploads[0].id));
   assert(!answer.includes(uploads[1].id));
-  assert(!answer.includes('模型已运行'));
+  assert(!answer.includes('权限外数据泄出'));
+  assert.doesNotMatch(answer,/当前工作台仅使用本地数据/);
+  const catalogQuestion='你不知道知识库有什么文件吗？企业知识库也不知道？';
+  const localCatalog=await ask({text:catalogQuestion,mode:'xiaozhi',saveHistory:false});
+  assert.match(localCatalog,/2 份文件/);
+  assert(localCatalog.includes(uploads[0].id) && localCatalog.includes(uploads[1].id));
+  assert.doesNotMatch(localCatalog,/模型已读取目录/);
+  assert.doesNotMatch(await ask({text:'你好，能解释一下 5Why 吗？',mode:'xiaozhi',saveHistory:false}),/"type":"sources"/);
+  const sessionId='xz-'+randomUUID();
+  await ask({text:'第一轮测试问题',mode:'xiaozhi',sessionId});
+  assert.match(await ask({text:'接着解释',mode:'xiaozhi',sessionId}),/接续了本模式历史/);
+  assert.match(await ask({text:'解释 DFMEA 评分',mode:'rdq',saveHistory:false}),/模型已运行/);
+  for (const [route,key] of [['enterprise-kb/ask','text'],['sqm/ai/chat','question']]) {
+    const result=(await call(route,{cookie:manager,method:'POST',payload:{[key]:'如何制定来料检验计划？'}})).body;
+    assert.match(result.text,/模型已运行/);
+    assert.deepEqual(result.sources,[]);
+  }
   await call('settings/model-data',{cookie:manager,method:'PUT',payload:{mode:'approved',confirm:'允许模型处理'}});
   assert.equal((await call('settings/model-data',{cookie:manager})).body.mode,'approved');
+  const approvedCatalog=await ask({text:catalogQuestion,mode:'xiaozhi',saveHistory:false});
+  assert.match(approvedCatalog,/可查阅 \*\*2 份文件/);
+  assert.match(approvedCatalog,/模型已读取目录/);
+  assert(approvedCatalog.includes(uploads[0].id) && approvedCatalog.includes(uploads[1].id));
+  assert.doesNotMatch(approvedCatalog,/机密抽样标记/);
+  const paraphrasedCatalog=await ask({text:'咱们存档的制度和规程，按存放位置给我过一遍。',mode:'xiaozhi',saveHistory:false});
+  assert.match(paraphrasedCatalog,/模型已读取目录/);
+  const recentCatalog=await ask({text:'现在都有些什么已归档的材料？',mode:'xiaozhi',saveHistory:false});
+  assert.match(recentCatalog,/可查阅 \*\*2 份文件/);
+  assert.match(recentCatalog,/模型已读取目录/);
+  const paraphrasedBody=await ask({text:'产品甲的货刚收到，咱们正式要求随机拿几个测？',mode:'xiaozhi',saveHistory:false});
+  assert(paraphrasedBody.includes(uploads[0].id));
+  assert(!paraphrasedBody.includes(uploads[1].id));
+  const general=await ask({text:'一般怎么制定进料抽样方案？',mode:'xiaozhi',saveHistory:false});
+  assert.doesNotMatch(general,/"type":"sources"/);
+  const grounded=await ask({text:question,mode:'xiaozhi',saveHistory:false});
+  assert(grounded.includes(uploads[0].id));
+  assert(!grounded.includes(uploads[1].id));
   await call('settings/model-data',{cookie:manager,method:'PUT',payload:{mode:'local'}});
   assert.equal((await call('settings/model-data',{cookie:manager})).body.mode,'local');
 });

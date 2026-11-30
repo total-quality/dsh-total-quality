@@ -39,7 +39,7 @@
         ${kpi({ ico: '⏳', label: '待审批', value: pending.length, color: '#c8620a', icoBg: '#fff3e0', delta: '其中加急 ' + pending.filter((w) => w.urgent).length })}
         ${kpi({ ico: '✅', label: '已批准', value: wfs.filter((w) => w.status === 'approved').length, color: '#18a058', icoBg: '#e8f7ee' })}
         ${kpi({ ico: '📌', label: '未完成待办', value: openTodos.length, color: '#1a56db', delta: 'A 级 ' + openTodos.filter((t) => t.priority === 'A').length })}
-        ${kpi({ ico: '🔒', label: '待人工确认动作', value: (global.State.bootstrap.pendingActions || []).length, color: '#e5484d', icoBg: '#feece8', delta: '智能体已挂起', act: 'goto', args: { page: 'aiwb' } })}
+        ${kpi({ ico: '🔒', label: '待人工确认动作', value: (global.State.bootstrap.pendingActions || []).length, color: '#e5484d', icoBg: '#feece8', delta: '智能体已挂起', act: 'openXiaozhi', args: {} })}
       </div>
       ${card('OA 审批流', '共 ' + wfs.length + ' 单',
         table(['单号', '类型', '标题', '申请人', '关联', '状态', '审批人', '提交时间', ''],
@@ -84,8 +84,8 @@
         ${act('测试连通性', 'testLlm', {}, 'btn btn-ai')}
       </div>
 
-      ${card('模型数据权限', '', '<p>当前模式 · '+(s.modelDataMode==='approved'?'已允许模型处理':'仅本地数据')+
-        '</p><p>仅本地模式提供台账和资料检索。授权后，小质、资料识别和文件编制可以使用企业数据。</p>',
+      ${card('模型数据权限', '', '<p>当前模式 · '+(s.modelDataMode==='approved'?'已允许模型处理企业数据':'仅发送提问')+
+        '</p><p>小质及各助手可以正常回答提问。允许模型处理企业数据后，助手可结合权限范围内的台账和资料作答，资料识别和文件编制也可使用相应原件。</p>',
         '<button type="button" class="btn" data-act="configureModelData">设置权限</button>')}
 
       ${card('① 模型接入（真实 DeepSeek · 由 Harness 提供）', llm.hasApiKey ? tag('已连接真实模型', 'green') : tag('Harness 未接入模型', 'red'),

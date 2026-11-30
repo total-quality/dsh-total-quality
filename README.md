@@ -32,14 +32,14 @@
 
 ## 快速上手
 
-1. 在 [发布页](https://github.com/total-quality/dsh-total-quality/releases/latest) 下载 `qip-real-workbench-2.0.49.tgz`，添加到 DeepSeek Harness 的 Web 插件配置。装好后打开侧栏 **「全质开源质量平台」**。
+1. 在 [发布页](https://github.com/total-quality/dsh-total-quality/releases/latest) 下载 `qip-real-workbench-2.0.53.tgz`，添加到 DeepSeek Harness 的 Web 插件配置。装好后打开侧栏 **「全质开源质量平台」**。
 2. 首次打开可选择「开始使用」建立空白台账，或在试用环境选择「体验示例」。在「我 → 企业设置」录入公司、车间和产品，再从数据管理下载导入模板。
 3. 验证最小流程时，先上报一条异常，打开事项详情，核对责任人、证据和进度。要多人试用，可部署一台 [企业工作台服务器](docs/enterprise-onboarding.md)，为主管和员工分别分配账号。
 
 DSH Web 版可以直接安装：
 
 ```sh
-dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.49/qip-real-workbench-2.0.49.tgz
+dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.53/qip-real-workbench-2.0.53.tgz
 ```
 
 [完整安装说明](安装说明.md) · [本地开发和自检](CONTRIBUTING.md)
@@ -63,7 +63,7 @@ dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/
 
 ### 查现行作业要求，编制体系文件
 
-主管上传作业指导书，在企业知识库填写文件编号、版次、生效日期及适用范围，并配置员工阅读范围。员工在「现行文件」可查授权范围内的有效文件。小质可引用检索到的原文。
+主管上传作业指导书，在企业知识库填写文件编号、版次、生效日期及适用范围，并配置员工阅读范围。员工在「现行文件」可查授权范围内的有效文件。小质能根据提问判断该列出文件目录、查阅文件正文还是解答通用问题，并引用查到的适用原文。
 
 体系人员可把企业知识库里的手册和程序文件作为模板，结合已保存的体系调研和企业设置生成 Word 草稿。生成结果在相应的「已生成」列表预览、下载或删除。提交前可对照原模板复核章次、职责、数据和附件引用。
 

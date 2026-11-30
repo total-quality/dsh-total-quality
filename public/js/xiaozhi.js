@@ -159,11 +159,12 @@
         '<button type="button" class="btn btn-sm" data-act="issueDetail" data-args=\''+esc(JSON.stringify({id:message.receipt.issueId}))+'\'>查看事项</button>' :
         message.text ? md(message.text) : '';
       const status = UI.answerStatus(message, '<button type="button" class="btn btn-sm" data-xz-resume="' + index + '">继续生成</button>');
+      const note = message.note ? '<p class="xiaozhi-history-note">' + esc(message.note) + '</p>' : '';
       const sources = message.sources?.length
         ? '<details class="xiaozhi-sources" data-message="' + index + '"' + (open.has(String(index)) ? ' open' : '') +
           '><summary>查看参考资料（' + message.sources.length + '）</summary><ol>' + message.sources.map(sourceHtml).join('') + '</ol></details>' : '';
       const pending = UI.chatConfirmations(message.pending, 'xzDecision', index);
-      return '<article class="xiaozhi-message"><div class="xiaozhi-answer">' + answer + status + '</div>' + pending + sources + '</article>';
+      return '<article class="xiaozhi-message"><div class="xiaozhi-answer">' + answer + status + note + '</div>' + pending + sources + '</article>';
     }).join('') : '<div class="xiaozhi-welcome"><h3>想了解什么质量问题？</h3>' +
       (employee ? '<p>可查询自己的事项，也可以添加照片后请小质上报异常。</p>' :
         '<p>可查企业知识库、体系文件、专家资料、供应商资料和平台质量数据。</p>') + '</div>' +
@@ -264,6 +265,24 @@
       const returnTo = document.querySelector('.qa-toolbar [aria-controls="xiaozhiPane"]') || toggle;
       returnTo.focus({ preventScroll: true });
     }
+  }
+
+  async function draft(text) {
+    const question = String(text || '').trim();
+    if (!question) return;
+    display(true);
+    await restore();
+    if (revisionTarget) {
+      UI.toast('请先处理输入框中的文件修订草稿。','warn');
+      return;
+    }
+    if (!sessionEditable) resetConversation();
+    historyView = false;
+    const previous = input.value.trim();
+    input.value = previous && previous !== question ? previous + '\n\n' + question : question;
+    render();
+    input.focus();
+    input.setSelectionRange(input.value.length,input.value.length);
   }
 
   async function ask(text, {issueId} = {}) {
@@ -464,6 +483,7 @@
     close: () => display(false),
     toggle: () => display(pane.hidden),
     ask,
+    draft,
     reviseFile,
     syncReportPhotos: () => reporting.sync(),
     reportReceipt: ({receipt}) => {

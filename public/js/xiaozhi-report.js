@@ -4,19 +4,19 @@
   const api = '/qip-real-workbench/api';
 
   function intent(text) {
-    if (/^(?:请问|怎么|如何|想知道|我上报的)|(?:进度|查(?:看|询)|上报记录|先别|不要|不用|不需要)/.test(text)) return false;
-    return /^(?:上报(?:异常|质量问题)?|报(?:个|一条)异常|我要上报)[\s。！!]*$/.test(text) ||
-      /(?:帮我|请你?|麻烦|我要|我想|给我|替我).{0,16}(?:上报|报一下|报个异常|登记异常)/.test(text) ||
-      /(?:把|将).{0,60}(?:上报|报给主管|登记成事项)/.test(text) ||
-      /^(?:上报|报异常|登记异常)[\s：:，,]/.test(text);
+    if (/^(?:请问|怎么|如何|想知道|我(?:上报|申报)的)|(?:进度|查(?:看|询)|(?:上报|申报)记录|先别|不要|不用|不需要|取消申报|别提交)/.test(text)) return false;
+    return /^(?:我要)?(?:(?:上报|申报)(?:异常|质量问题)?|报(?:个|一条)异常|提交异常)[\s。！!]*$/.test(text) ||
+      /(?:帮我|请你?|麻烦|我要|我想|给我|替我).{0,16}(?:上报|申报|报一下|报个异常|登记异常|提交(?:这(?:个|条|起))?(?:异常|质量问题))/.test(text) ||
+      /(?:把|将).{0,60}(?:上报|申报|报给主管|登记成事项|提交给主管)/.test(text) ||
+      /^(?:上报|申报|报异常|登记异常|提交异常)[\s：:，,]/.test(text);
   }
 
   function fields(text, history, naming, actor) {
     const earlier = /刚才|上面|这[个条起]|那[个条起]/.test(text)
       ? history.findLast(({role,text})=>role==='user' && !!text && !intent(text))?.text : '';
-    const narrative = text.replace(/^(?:(?:请你?|麻烦|我要|我想|帮我|替我|给我)\s*)*(?:把|将)?(?:上报(?:异常|质量问题)?|报一下|报个异常|登记异常)[，,:：\s]*/,'')
-      .replace(/(?:请|帮我|麻烦)?(?:上报(?:给主管)?|登记成事项)[。！!\s]*$/,'').trim();
-    const concrete = narrative && !/^(?:上报|我要|请|刚才|上面|这|那|异常|质量问题|照片|帮我|情况|一下|工单|登记|给主管|把|的|问题|[\s，。！？])+$/.test(narrative);
+    const narrative = text.replace(/^(?:(?:请你?|麻烦|我要|我想|帮我|替我|给我)\s*)*(?:把|将)?(?:(?:上报|申报|提交)(?:异常|质量问题)?|报一下|报个异常|登记异常)[，,:：\s]*/,'')
+      .replace(/(?:请|帮我|麻烦)?(?:(?:上报|申报)(?:给主管)?|登记成事项|提交给主管)[。！!\s]*$/,'').trim();
+    const concrete = narrative && !/^(?:上报|申报|我要|请|刚才|上面|这|那|异常|质量问题|照片|帮我|情况|一下|工单|登记|给主管|把|的|问题|[\s，。！？])+$/.test(narrative);
     const description = [earlier,concrete?narrative:''].filter(Boolean).join('\n').slice(0,4000);
     const products = (naming.products || []).filter((name)=>name && description.includes(name));
     const workshops = (naming.workshops || []).filter((name)=>name && description.includes(name));

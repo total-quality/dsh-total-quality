@@ -1,5 +1,5 @@
 /* ==================================================================
-   核心页面：驾驶舱 / AI 改进工作台(智能体) / 质量问题库 / 改进项目(8D)
+   核心页面：驾驶舱 / 质量问题库 / 改进项目(8D)
    ================================================================== */
 (function (global) {
   'use strict';
@@ -19,110 +19,6 @@
       return UI.empty('首页已改为「今天」：今天 / 小质 / 事项，点在左上角「今天」进入。', '☀️');
     },
   };
-
-  /* ================= P2 AI 改进工作台（智能体） ================= */
-  const Chat = global.Chat = {
-    sessionId: 's-' + new Date().toISOString().slice(0, 10),
-    messages: [],     // {role, content, pending, state, error}
-    busy: false,
-    ctrl: null,
-  };
-
-  Pages.aiwb = {
-    title: 'AI 改进工作台', sub: '自然语言驱动插件协同 · 真实数据 · 真实工具调用',
-    async render() {
-      const boot = global.State.bootstrap;
-      const tools = (boot.tools || []);
-      const byPlugin = {};
-      tools.forEach((t) => { (byPlugin[t.plugin] = byPlugin[t.plugin] || []).push(t); });
-      const cfg = boot.settings && boot.settings.llm || {};
-      const configured = !!(boot.settings && boot.settings.llm && boot.settings.llm.hasApiKey);
-      const pluginChips = Object.keys(byPlugin).map((p) => `<span class="plugin-chip ok" data-act="showPlugin" data-args='${esc(JSON.stringify({ plugin: p }))}'>✅ ${esc(p)} <b>${byPlugin[p].length}</b></span>`).join('');
-
-      setTimeout(renderChat, 0);
-      return `
-      ${configured ? '' : `<div class="ai-strip" style="background:linear-gradient(90deg,#fff5f4,#fff3e0);border-color:#ffdcd9;">
-        <div class="ai-ico" style="background:linear-gradient(135deg,#c8620a,#e5484d);">⚠️</div>
-        <div class="ai-txt"><b>尚未接入大模型，智能体无法推理。</b>请点击右侧按钮填写 DeepSeek API Key（或厂内私有化 OpenAI 兼容地址）。配置后即可真实对话、真实调用 ${tools.length} 个工具。</div>
-        ${act('立即配置模型', 'goto', { page: 'settings' }, 'btn btn-primary')}
-      </div>`}
-      <div class="ai-strip">
-        <div class="ai-ico">🤖</div>
-        <div class="ai-txt"><b>DeepSeek Harness 工作台：</b>一句话驱动 ${Object.keys(byPlugin).length} 个插件、${tools.length} 个工具协同——查数、判异、根因、写报告、发流程。当前模型：<b>${esc(cfg.model || '未配置')}</b>${cfg.hasApiKey ? '（已配置）' : '（未配置）'}，护栏：结论必须有出处 · 三类动作强制人工确认 · 全程审计。</div>
-        ${act('使用指南', 'wbGuide', {}, 'btn')}
-      </div>
-      <div class="wb wb-solo">
-        <div class="chat-wrap">
-          <div class="chat-head">
-            <span class="t">对话式改进工作台</span>
-            <span class="s" id="chatMeta">${Chat.messages.length ? Chat.messages.length + ' 条消息' : '新会话'}</span>
-            <span style="margin-left:auto;display:flex;gap:6px;">
-              ${act('🗑 清空', 'chatClear', {}, 'btn btn-sm')}
-              ${act('📂 历史', 'chatHistory', {}, 'btn btn-sm')}
-            </span>
-          </div>
-          <div class="chat-body" id="chatBody"></div>
-          <div class="chat-foot">
-            <textarea class="chat-input" id="chatInput" rows="2" placeholder="输入指令，可直接 @插件 定向查询（如「@SPC 检查 CT-0378 判异并给出根因假设」）…&#10;Enter 发送，Shift+Enter 换行"></textarea>
-            <div class="chat-actions">
-              <span class="quick-cmd" data-act="quickAsk" data-args='${esc(JSON.stringify({ q: '分析上周产品C 充电口盖间隙超差问题，给出根因假设排序和处置建议' }))}'>分析充电口盖间隙超差根因</span>
-              <span class="quick-cmd" data-act="quickAsk" data-args='${esc(JSON.stringify({ q: '@SPC 检查全部关键特性的判异情况，按严重度排序，并给出每个失控特性的排查方向' }))}'>@SPC 全面判异体检</span>
-              <span class="quick-cmd" data-act="quickAsk" data-args='${esc(JSON.stringify({ q: '生成本周质量周报（Word 文档）' }))}'>一键生成质量周报</span>
-              <span class="quick-cmd" data-act="quickAsk" data-args='${esc(JSON.stringify({ q: '扫描当前质量风险并给出今天最该处理的 3 件事' }))}'>风险扫描＋今日重点</span>
-              <span class="spacer"></span>
-              <span id="chatState" style="font-size:11px;color:#8791a5;"></span>
-              ${act('⏹ 停止', 'chatStop', {}, 'btn btn-sm')}
-              ${act('发送', 'chatSend', {}, 'btn btn-primary')}
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="footer-note">${brand()} · 助手与工具</div>`;
-    },
-  };
-
-  /** 渲染聊天区域 */
-  function renderChat() {
-    const body = document.getElementById('chatBody');
-    if (!body) return;
-    if (!Chat.messages.length) {
-      body.innerHTML = `<div class="empty" style="padding:60px 20px;">
-        <span class="e-ico">🤖</span>
-        <div style="font-size:13.5px;color:#33415c;font-weight:600;margin-bottom:8px;">我可以用真实数据帮您做质量改进</div>
-        <div style="text-align:left;max-width:560px;margin:0 auto;font-size:12.5px;line-height:2;color:#5e6b85;">
-          · <b>查数取证</b>：「@MES 查四车间三线充电口盖间隙近 7 日数据」<br>
-          · <b>判异分析</b>：「@SPC 检查 CT-0378 的八大判异准则」<br>
-          · <b>根因假设</b>：「分析充电口盖间隙超差，给出根因假设排序」<br>
-          · <b>经验检索</b>：「知识库里有没有类似案例？师傅怎么处理的？」<br>
-          · <b>立项闭环</b>：「把这个升级为 8D 项目并推荐团队」<br>
-          · <b>成文成表</b>：「生成根因分析报告（Word）」/「把测量数据导出 Excel」<br>
-          · <b>收益测算</b>：「测算定位销整改后的年化收益（财务口径）」
-        </div>
-        <div style="margin-top:14px;font-size:11.5px;color:#8791a5;">所有数字来自真实计算，结论自动挂接出处；对外承诺类动作会请您确认后才执行。</div>
-      </div>`;
-      return;
-    }
-    body.innerHTML = Chat.messages.map((m, i) => renderMsg(m, i)).join('');
-    body.scrollTop = body.scrollHeight;
-  }
-  global.renderChat = renderChat;
-
-  function renderMsg(m, i) {
-    if (m.role === 'user') {
-      return `<div class="msg user"><div class="av">我</div><div class="bubble">${esc(m.content).replace(/\n/g, '<br>')}</div></div>`;
-    }
-    let inner = '';
-    if (m.content) inner += `<div class="md-body">${md(m.content)}</div>`;
-    if (m.pending && m.pending.length) {
-      inner += m.pending.map((p) => `<div class="confirm-card">
-        <div class="cc-t">⚠️ 待人工确认：${esc(p.label)}　<span style="font-weight:400;color:#8791a5;font-size:11px;">${esc(p.plugin)} / ${esc(p.id)}</span></div>
-        <div class="cc-d">该动作属于「对外发送 / 对外承诺 / 8D 关闭」类，按平台护栏必须由人确认后才会真正执行。<br>参数：<code style="font-size:11px;">${esc(JSON.stringify(p.args))}</code></div>
-        <div class="cc-a">${act('✓ 确认执行', 'confirmAction', { id: p.id, i }, 'btn btn-primary btn-sm')}${act('✕ 拒绝', 'rejectAction', { id: p.id, i }, 'btn btn-sm')}</div>
-      </div>`).join('');
-    }
-    inner += UI.answerStatus(m, act('继续生成', 'chatResume', { i }, 'btn btn-sm'));
-    return `<div class="msg"><div class="av">AI</div><div class="bubble">${inner}</div></div>`;
-  }
 
   /* ================= P3 质量问题库 ================= */
   Pages.problem = {
@@ -327,8 +223,6 @@ const isSme = () => !!(global.Scale && global.Scale.isSme && global.Scale.isSme(
     },
   };
 
-  global.ChatState = Chat;
-  global.renderMsgFn = renderMsg;
   global.STAGE_DEF = STAGE_DEF;
   global.STAGE_COLOR = STAGE_COLOR;
 })(window);

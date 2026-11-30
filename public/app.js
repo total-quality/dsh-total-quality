@@ -74,6 +74,10 @@ global.Scale = {
     opts = opts || {};
     if (!global.Workbench.ready()) return;
     if (!global.Workbench.permitted(page)) page = 'today';
+    if (page === 'aiwb') {
+      await go('today', opts);
+      return global.XiaoZhi.open();
+    }
     if (page === 'xiaozhi') {
       if (location.hash === '#xiaozhi') history.replaceState(null, '', '#' + State.page);
       global.XiaoZhi.open();
@@ -91,7 +95,7 @@ global.Scale = {
     const employeeTitle = global.Workbench.employee() && { today:'我的工作', approval:'审批与进度', settings:'个人设置' }[page];
     document.getElementById('pgTitle').textContent = employeeTitle || def.title || page;
     const guideIds = new Set(['today','matters','rdq','sqm','qtools','report','qmsSurvey','qmsManual','qmsProc',
-      'companyLibrary','qualityQuestions','growth','settings','spc','benefit','market','arch','mobile','init','aiwb','qrqc','approval']);
+      'companyLibrary','qualityQuestions','growth','settings','spc','benefit','market','arch','mobile','init','qrqc','approval']);
     const guide = page === 'projects' ? 'eightd' : page === 'issues' ? 'problem' : guideIds.has(page) ? page : '';
     document.getElementById('moduleHelp').href = page==='remoteKnowledge' ? 'remote-knowledge-help.html' : 'platform-help.html#'+(guide ? 'guide-'+guide : 'guides');
     global.XiaoZhi.setPage(employeeTitle || def.title || page);
@@ -106,7 +110,6 @@ global.Scale = {
       decorateFooter();
       if (def.mount) def.mount();
       void global.WorkbenchNotices?.refresh();
-      if (page === 'aiwb' && window.renderChat) window.renderChat();
     } catch (e) {
       if (request !== pageRequest) return;
       console.error(e);
@@ -202,72 +205,6 @@ global.Scale = {
      对话（智能体）
      ================================================================== */
   global.AskConfirm = askConfirm;
-  const Chat = global.Chat;
-
-
-  function updateChatMeta() {
-    const meta = document.getElementById('chatMeta');
-    if (meta) meta.textContent = Chat.messages.length ? Chat.messages.length + ' 条消息' : '新会话';
-  }
-
-  let renderTimer = null;
-  function scheduleChatRender() {
-    if (renderTimer) return;
-    renderTimer = requestAnimationFrame(() => { renderTimer = null; const b = document.getElementById('chatBody'); if (b && global.renderChat) global.renderChat(); });
-  }
-  function scrollBottom(force) {
-    const b = document.getElementById('chatBody');
-    if (!b) return;
-    const near = b.scrollHeight - b.scrollTop - b.clientHeight < 160;
-    if (force || near) b.scrollTop = b.scrollHeight;
-  }
-
-  async function send(text) {
-    if (Chat.busy) { toast('正在生成中，请先等待或点击停止', 'warn'); return; }
-    const q = String(text || '').trim();
-    if (!q) return;
-    if (!State.bootstrap || !(State.bootstrap.settings.llm || {}).hasApiKey) {
-      toast('尚未配置大模型 API Key，正在跳转设置页…', 'warn');
-      setTimeout(() => go('settings'), 600);
-      return;
-    }
-    if (State.page !== 'aiwb') { await go('aiwb'); }
-    const input = document.getElementById('chatInput');
-    if (input) { input.value = ''; input.style.height = 'auto'; }
-
-    const history = Chat.messages.filter((m) => m.content && m.state !== 'incomplete').map(({ role, content }) => ({ role, content }));
-    Chat.messages.push({ role: 'user', content: q, ts: Date.now() });
-    const am = { role: 'assistant', content: '', pending: [], ts: Date.now() };
-    Chat.messages.push(am);
-    await deliverWorkbench(am, (options) => API.answer('/qip-real-workbench/api/chat/stream', {
-      text: q, sessionId: Chat.sessionId, history,
-    }, am, options));
-  }
-
-  async function deliverWorkbench(message, run) {
-    if (Chat.busy) return;
-    Chat.busy = true;
-    const controller = new AbortController();
-    Chat.ctrl = controller;
-    const render = () => { scheduleChatRender(); scrollBottom(); };
-    updateChatMeta();
-    try {
-      await run({
-        field: 'content', signal: controller.signal, render,
-        onAction: ({ id, name, label, plugin, args }) => {
-          message.pending.push({ id, tool: name, label, plugin, args });
-          toast('有一个动作需要您确认：' + label, 'warn', 6000);
-        },
-      });
-    } finally {
-      Chat.busy = false;
-      Chat.ctrl = null;
-      render();
-      updateChatMeta();
-      loadBootstrap().catch(() => {});
-    }
-  }
-
   /* ==================================================================
      动作表
      ================================================================== */
@@ -311,7 +248,7 @@ global.Scale = {
       const {mode} = await API.get(api);
       const dialog=modal({width:'narrow',title:'模型数据权限',
         body:'<form id="qip-model-policy"><p>只在企业允许配置的模型处理工单、文件和客户资料时启用。服务由 DSH 选择，可能在企业网络之外。</p>'+
-          '<label>处理模式<select class="inp" name="mode"><option value="local">仅本地检索和台账</option><option value="approved">允许配置的模型处理企业数据</option></select></label>'+
+          '<label>处理模式<select class="inp" name="mode"><option value="local">仅发送提问，企业资料留在本地</option><option value="approved">允许配置的模型处理企业数据</option></select></label>'+
           '<label>启用时输入「允许模型处理」<input class="inp" name="confirm" autocomplete="off"></label>'+
           '<button type="submit" class="btn btn-primary">保存</button><p role="status"></p></form>'});
       const form=dialog.querySelector('form');
@@ -415,7 +352,7 @@ global.Scale = {
       const el = document.getElementById('gsInput');
       const q = el ? el.value.trim() : '';
       if (!q) return toast('请输入内容', 'warn');
-      closeModal(); send(q);
+      closeModal(); return Actions.aiQuick({q});
     },
     profile: async () => {
       const s = State.bootstrap || (await API.bootstrap());
@@ -459,57 +396,7 @@ global.Scale = {
     wzExport: () => { if (global.QWizard && global.QWizard.exportLast) global.QWizard.exportLast(); else toast('先点「▶ 计算」跑一次，再导出', 'warn'); },
 
     /* ---------- 对话 ---------- */
-    chatSend: () => { const el = document.getElementById('chatInput'); send(el ? el.value : ''); },
-    chatStop: () => { if (Chat.ctrl) { Chat.ctrl.abort(); toast('已请求停止生成', 'warn'); } else toast('当前没有正在生成的内容', 'warn'); },
-    chatClear: () => { Chat.ctrl?.abort(); Chat.messages = []; Chat.sessionId = 's-' + Date.now(); renderChat(); updateChatMeta(); toast('已开始新会话', 'ok'); },
-    chatHistory: async () => {
-      const r = await API.get('/qip-real-workbench/api/chats');
-      const rows = r.rows || [];
-      modal({
-        width: 'narrow', title: '历史会话', sub: '共 ' + rows.length + ' 个',
-        body: rows.length ? rows.map((c) => `<div class="list-row" data-act="chatLoad" data-args='${esc(JSON.stringify({ id: c.id }))}'><div style="flex:1;"><b>${esc(c.title || c.id)}</b><div style="font-size:11px;color:#8791a5;">${c.count} 条消息 · ${dt(c.updatedAt)}</div></div><span style="color:#1a56db;font-size:11px;">载入 ›</span></div>`).join('') : empty('暂无历史会话'),
-      });
-    },
-    chatLoad: async (a) => {
-      const r = await API.get('/qip-real-workbench/api/chats/' + encodeURIComponent(a.id));
-      if (!r.row) return toast('会话不存在', 'err');
-      Chat.sessionId = a.id;
-      Chat.messages = r.row.messages || [];
-      closeModal(); renderChat(); updateChatMeta(); toast('已载入历史会话', 'ok');
-    },
-    quickAsk: async (a) => { await go('aiwb'); send(a.q); },
-    aiQuick: async (a) => { await go('aiwb'); send(a.q); },
-    xzDecision: (args) => global.XiaoZhi.decide(args),
-    chatResume: ({ i }) => {
-      const message = Chat.messages[i];
-      if (message?.answerId) return deliverWorkbench(message, (options) => API.resumeAnswer(message, options));
-    },
-    confirmAction: async (a) => {
-      try {
-        const r = await API.post('/qip-real-workbench/api/chat/confirm', { id: a.id });
-        const m = Chat.messages[a.i];
-        if (m) { m.pending = (m.pending || []).filter((p) => p.id !== a.id); m.content += `\n\n> ✅ 已人工确认并执行「${r.label || ''}」：${r.summary || (r.ok ? '执行成功' : '执行失败')}`; }
-        toast(r.ok ? '已确认执行：' + (r.summary || '') : '执行失败：' + (r.error || ''), r.ok ? 'ok' : 'err');
-        renderChat(); loadBootstrap();
-      } catch (e) { toast('执行失败：' + e.message, 'err'); }
-    },
-    rejectAction: async (a) => {
-      try {
-        await API.post('/qip-real-workbench/api/chat/reject', { id: a.id, reason: '用户拒绝' });
-        const m = Chat.messages[a.i];
-        if (m) { m.pending = (m.pending || []).filter((p) => p.id !== a.id); m.content += `\n\n> ⛔ 已拒绝执行该动作。`; }
-        toast('已拒绝该动作', 'warn'); renderChat();
-      } catch (e) { toast(e.message, 'err'); }
-    },
-
-    /* ---------- 驾驶舱 ---------- */
-    morningReport: async () => {
-      modal({ width: 'wide', title: '🤖 AI 质量晨报', sub: '全部数字来自平台插件实时查询', body: loadingBlock('正在汇总…') });
-      try {
-        const r = await API.get('/qip-real-workbench/api/kpi/morning');
-        modal({ width: 'wide', title: '🤖 AI 质量晨报', sub: '数据截至 ' + (r.snapshot && r.snapshot.dataAt || ''), body: `<div style="font-size:12.5px;line-height:1.9;">${md(r.markdown)}</div>`, footer: `${act('让 AI 深入分析', 'morningAi', {}, 'btn btn-ai')}${act('关闭', '__closeModal', {}, 'btn')}` });
-      } catch (e) { modal({ width: 'narrow', title: '生成失败', body: esc(e.message) }); }
-    },
+    aiQuick: ({ q }) => global.XiaoZhi.draft(q),
     morningAi: () => { closeModal(); Actions.aiQuick({ q: '请基于晨报数据做深入分析：指出今天最该处理的 3 件事，每件给出责任人、时限和验证方式' }); },
     todoDone: async (a) => {
       await API.put('/qip-real-workbench/api/todos/' + encodeURIComponent(a.id), { done: true });
@@ -1323,19 +1210,6 @@ global.Scale = {
         <b>6. 六大业务插件核心接口</b>：<code>getMeasureData / getScrapLine / getTraceByVIN / getBatchByWorkstation</code>（MES）、<code>getBOM / getBatch / getSupplier / getCost</code>（ERP）、<code>startWorkflow / pushTodo / getOrgTree</code>（OA）、<code>submitBenefit / getVerifiedBenefit</code>（FIN）、<code>getControlChart / getRuleViolations / getCpk</code>（SPC）、<code>getDefects / getImageResult</code>（AQI）。
       </div>`,
     }),
-    wbGuide: () => modal({
-      width: 'wide', title: 'AI 工作助手使用指南',
-      body: `<div style="font-size:12.5px;line-height:2;">
-        <b>能做什么</b>：查数取证、SPC 判异、根因假设、经验检索、8D 立项推进、报告成文、数据导出、收益测算、审批发起 —— 全部基于真实数据和真实工具。<br>
-        <b>怎么说</b>：像跟工程师同事说话一样即可。想定向查某个系统可用 <code>@MES</code>、<code>@SPC</code> 等前缀。<br>
-        <b>护栏</b>：①数字全部来自工具 ②结论必须挂出处，没出处只能说「假设」 ③对外发送/承诺/8D 关闭会先请您确认 ④全程审计。<br>
-        <b>效率技巧</b>：<br>
-        · 一次问一件事，结论更准<br>
-        · 让它「把结论写入项目 D4」可以直接推进 8D<br>
-        · 说「导出 Excel」「生成 Word 报告」会真的产出文件<br>
-        · 说「沉淀为经验卡」会把本次经验写入知识库，下次别人就能检索到
-      </div>`,
-    }),
     /* ---------- 数据管理 ---------- */
     openImportedFiles: ({target}) => { closeModal(); return Pages.companyLibrary.openImports(target); },
     importFile: (a) => {
@@ -1663,11 +1537,7 @@ global.Scale = {
     if (!matches && mobileMenu.open) mobileMenu.close();
   });
 
-  // 聊天输入框：Enter 发送 / Shift+Enter 换行 / 自动高度
   document.addEventListener('keydown', (e) => {
-    if (e.target && e.target.id === 'chatInput') {
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); Actions.chatSend(); }
-    }
     if (e.key === 'Escape') {
       const qt = document.getElementById('qtOverlay');
       if (!qt?.classList.contains('show') && !document.querySelector('.dm-overlay.show, .nav-menu.open')) global.XiaoZhi.close();
@@ -1676,12 +1546,6 @@ global.Scale = {
       closeModal();
     }
     if (global.Workbench.ready() && !global.Workbench.employee() && (e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); Actions.openSearch(); }
-  });
-  document.addEventListener('input', (e) => {
-    if (e.target && e.target.id === 'chatInput') {
-      e.target.style.height = 'auto';
-      e.target.style.height = Math.min(180, e.target.scrollHeight) + 'px';
-    }
   });
   // 质量工具浮层点击遮罩关闭
   document.addEventListener('click', (e) => {
@@ -1730,10 +1594,9 @@ global.Scale = {
           body: `<div style="font-size:12.5px;line-height:2;">
             <b>这里的数字都是真的</b>：查真实数据、真算 Cpk 与判异、真出 Excel/Word、真写数据库。<br><br>
             现在只差接入大模型：<br>
-            ① 点「去配置」→ 选一个预设（DeepSeek 官方 / 厂内私有化 / Ollama）<br>
-            ② 填入 API Key<br>
-            ③ 点「测试连通性」，看到 4 项全绿即可<br>
-            ④ 回到「AI 改进工作台」开始对话<br><br>
+            ① 在 DeepSeek Harness 配置或选择可用模型<br>
+            ② 到「系统设置」点击「测试连通性」<br>
+            ③ 点击页面右上角「小质」开始对话<br><br>
             <span style="color:#8791a5;">提示：即使不接模型，SPC、知识库、报表、质量工具等功能也都可以正常使用。</span><br><br>
             <span style="color:#8791a5;">本插件以 MIT 许可开源：可自由修改、私有化部署与二次开发，保留版权与许可声明即可。</span></div>`,
           footer: `${act('稍后再说', '__closeModal', {}, 'btn')}${act('去配置', 'goto', { page: 'settings' }, 'btn btn-primary')}`,
