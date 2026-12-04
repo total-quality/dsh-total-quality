@@ -92,10 +92,16 @@
     S.openId = suppliers.some((s) => s.id === S.openId) ? S.openId : suppliers[0]?.id || '';
     const data = S.openId ? await API.get(libraryPath()) : null;
     S.library = data;
-    const heading = head('供应商及资料', '按供应商归档资质、检验规范、审核与整改文件。',
-      button('已删除', 'sqmDeletedSuppliers') + button('新增供应商', 'sqmNew', {}, 'btn btn-primary'));
-    if (!data) return heading + tabBar() + card('供应商档案', '', '<p class="sqm-empty">可以新增供应商，或从「已删除」恢复档案。</p>')
-      + '<div class="footer-note">' + esc(br()) + ' · 供应商及资料</div>';
+    const heading = head('供应商及资料', '按供应商归档资质、检验规范、审核与整改文件。');
+    const footer = '<div class="footer-note">' + esc(br()) + ' · 供应商及资料</div>';
+    const supplierRows = suppliers.map((supplier) =>
+      '<li>' + directoryRow(supplier, supplier.id === S.openId, 'supplier') + '</li>').join('');
+    const supplierPane = `<section class="sqm-lib-pane" aria-label="供应商">
+      <header><b>供应商</b><div class="sqm-lib-actions"><span>${suppliers.length} 家</span>
+        ${button('新增供应商', 'sqmNew', {}, 'btn btn-primary')}</div></header>
+      <ul class="sqm-lib-list" id="sqmSuppliers">${supplierRows || '<li class="sqm-empty">暂无供应商</li>'}</ul>
+    </section>`;
+    if (!data) return heading + tabBar() + '<div class="sqm-library">' + supplierPane + '</div>' + footer;
 
     const folders = new Map(data.folders.map((folder) => [folder.id, folder]));
     if (!folders.has(S.folderId)) S.folderId = '';
@@ -125,11 +131,7 @@
 
     return `${heading}${tabBar()}
       <div class="sqm-library">
-        <section class="sqm-lib-pane" aria-label="供应商">
-          <header><b>供应商</b><span>${suppliers.length} 家</span></header>
-          <ul class="sqm-lib-list" id="sqmSuppliers">${suppliers.map((s) =>
-            '<li>' + directoryRow(s, s.id === S.openId, 'supplier') + '</li>').join('')}</ul>
-        </section>
+        ${supplierPane}
         <section class="sqm-lib-pane" aria-label="资料目录">
           <header><b>资料目录</b>${button('新建目录', 'sqmFolderForm')}</header>
           <nav class="sqm-breadcrumb" aria-label="目录路径">${folderTrail.map((f) =>
@@ -145,7 +147,7 @@
           <ul class="sqm-lib-list">${fileList}</ul>
         </section>
       </div>
-      <div class="footer-note">${esc(br())} · 供应商及资料</div>`;
+      ${footer}`;
   }
   function fileSize(bytes) {
     return bytes >= 1024 ** 2 ? (bytes / 1024 ** 2).toFixed(1) + ' MB' : Math.max(1, Math.ceil(bytes / 1024)) + ' KB';
@@ -362,19 +364,7 @@
     sqmDeleteSupplier: async ({ id }, element) => {
       element.disabled = true;
       try {
-        const data = await API.get(libraryPath(id));
-        modal({ title: '删除供应商', body: '<p><b>' + esc(data.supplier.name) + '</b></p>'
-          + '<p>此档案有 ' + data.folders.length + ' 个资料目录、' + data.documents.length + ' 份文件、'
-          + (data.supplier.incoming || []).length + ' 批检验记录。</p>'
-          + '<p>确认后移入「已删除」。恢复时可继续使用原有资料和历史记录。</p>',
-          footer: button('确认删除', 'sqmConfirmDeleteSupplier', { id }, 'btn btn-primary') + button('取消', '__closeModal') });
-      } catch (error) { toast(error.message, 'err'); }
-      finally { element.disabled = false; }
-    },
-    sqmConfirmDeleteSupplier: async ({ id }, element) => {
-      element.disabled = true;
-      try {
-        await API.del(BASE + '/supplier/' + id);
+        await API.del(BASE + '/supplier/' + encodeURIComponent(id));
         if (S.openId === id) { S.openId = ''; S.folderId = ''; }
         if (S.aiSupplier === id) {
           S.aiCtrl?.abort();
@@ -382,30 +372,8 @@
           S.aiSupplier = '';
           S.aiMsgs = [];
         }
-        closeModal();
-        toast('已移入「已删除」，可随时恢复');
         await rerender();
-      } catch (error) { toast(error.message, 'err'); }
-      finally { element.disabled = false; }
-    },
-    sqmDeletedSuppliers: async () => {
-      try {
-        const data = await API.get(BASE + '/deleted-suppliers');
-        modal({ title: '已删除的供应商', body: data.rows.length ? '<ul class="sqm-lib-list">'
-          + data.rows.map((s) => '<li class="sqm-file-row"><div><b>' + esc(s.name) + '</b><small>删除于 '
-            + esc(day(s.deletedAt)) + '</small></div>' + button('恢复', 'sqmRestoreSupplier', { id: s.id }) + '</li>').join('') + '</ul>'
-          : '<p class="sqm-empty">暂无已删除的供应商。</p>', footer: button('关闭', '__closeModal') });
-      } catch (error) { toast(error.message, 'err'); }
-    },
-    sqmRestoreSupplier: async ({ id }, element) => {
-      element.disabled = true;
-      try {
-        await API.post(BASE + '/supplier/' + id + '/restore');
-        S.openId = id;
-        S.folderId = '';
-        closeModal();
-        toast('供应商及资料已恢复');
-        await rerender();
+        toast('供应商已删除', 'ok');
       } catch (error) { toast(error.message, 'err'); }
       finally { element.disabled = false; }
     },
