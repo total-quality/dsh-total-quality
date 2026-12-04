@@ -130,7 +130,7 @@
           '</div>' +
           '<ul class="tz-lines">' + lines.map((l) => '<li>' + l + '</li>').join('') + '</ul>' +
           '<div class="tz-brief-acts">' +
-            act('＋ 报一件事', 'newIssue', {}, 'btn') +
+            act('＋ 报一件事', 'newIssue', {}, 'btn btn-primary') +
             act('接着说，我听着', 'openXiaozhi', {}, 'btn btn-soft') +
             (morn ? act('看完整晨报', 'tdBrief', {}, 'btn btn-ghost') + act('看全部风险 ' + risks.length, 'tdBrief', {}, 'btn btn-ghost') : '') +
             ((!ov || !morn || !work) ? act('重试加载', 'refreshPage', {}, 'btn btn-sm') : '') +
