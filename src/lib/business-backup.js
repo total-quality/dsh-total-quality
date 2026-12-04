@@ -284,7 +284,7 @@ function createBackups({ store, library, closeLibrary, supplierLibrary }) {
     removeWorkDir(draft.dir);
     staging.delete(id);
   }
-  function restore(id, actor, accounts = [], {passphrase,previousDirectory} = {}) {
+  function restore(id, actor, accounts = [], {passphrase,previousDirectory,restoreIdentity=true} = {}) {
     const requestedBy = actor?.id || 'local';
     const draft = prepared(id, requestedBy);
     const data = validateState(JSON.parse(fs.readFileSync(path.join(draft.dir,'business.json'),'utf8')));
@@ -298,8 +298,9 @@ function createBackups({ store, library, closeLibrary, supplierLibrary }) {
       fail('备份中没有当前管理员对应的成员。请在独立本机空间还原后重新绑定账号',409);
     }
     const members = new Map(data.members.map(member=>[member.id,member]));
-    const restoredDirectory = draft.info.hasIdentity
+    const archivedDirectory = draft.info.hasIdentity
       ? migration.unseal(fs.readFileSync(path.join(draft.dir,identityAsset)),passphrase,data.members) : undefined;
+    const restoredDirectory = restoreIdentity ? archivedDirectory : undefined;
     if (restoredDirectory && accounts.length && (!actor || !restoredDirectory.accounts.some(
       (account)=>account.id===actor.id && account.memberId===actor.memberId && account.role==='manager'))) {
       fail('人员目录属于不同的工作台。请在空白服务器本机还原',409);

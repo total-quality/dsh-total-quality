@@ -72,8 +72,7 @@ global.Scale = {
   setInterval(refreshLive, 15000);
   async function go(page, opts) {
     opts = opts || {};
-    if (!global.Workbench.ready()) return;
-    if (!global.Workbench.permitted(page)) page = 'today';
+    if (page === 'supervision') page = 'matters';
     if (page === 'aiwb') {
       await go('today', opts);
       return global.XiaoZhi.open();
@@ -92,10 +91,9 @@ global.Scale = {
     delete content.dataset.page;
     content.innerHTML = '<div class="empty" style="padding-top:80px;"><span class="spin"></span>　正在加载数据…</div>';
     const def = Pages[page];
-    const employeeTitle = global.Workbench.employee() && { today:'我的工作', approval:'审批与进度', settings:'个人设置' }[page];
-    document.getElementById('pgTitle').textContent = employeeTitle || def.title || page;
-    global.XiaoZhi.setPage(employeeTitle || def.title || page);
-    document.getElementById('pgSub').textContent = employeeTitle ? '' : def.sub || '';
+    document.getElementById('pgTitle').textContent = def.title || page;
+    global.XiaoZhi.setPage(def.title || page);
+    document.getElementById('pgSub').textContent = def.sub || '';
     if (location.hash.slice(1) !== page) history[opts.replace ? 'replaceState' : 'pushState'](null,'','#'+page);
     try {
       const html = await def.render();
@@ -215,29 +213,6 @@ global.Scale = {
     toast('已下载：' + a.download, 'ok');
   }
 
-  async function showEmployeeIssue(row) {
-    const attachment = row.assigned || row.submitted ? await API.get('/qip-real-workbench/api/workbench/attachments',{issueId:row.id}) : null;
-    const entries = [
-      ['状态', esc(row.status || '—')], ['责任人', esc(row.owner || '待指派')],
-      ['车间 / 工位', esc([row.workshop, row.station].filter(Boolean).join(' / ') || '—')],
-      [row.warning && !row.assigned && !row.submitted ? '预警内容' : '异常描述', esc(row.description || '—'), true],
-    ];
-    if (row.reporterName) entries.splice(2,0,['上报人',esc(row.reporterName)]);
-    if (row.containment) entries.push(['临时措施', esc(row.containment), true]);
-    if (row.verifyResult) entries.push(['验证结果', esc(row.verifyResult), true]);
-    const notes = (row.history || []).slice().reverse().map((item) => '<div class="qip-business-event"><div><b>' +
-      esc(item.action) + '</b><p class="wb-history-note">' + esc(item.note || '') + '</p></div><small>' +
-      esc(item.user) + ' · ' + esc(dt(item.ts)) + '</small></div>').join('');
-    modal({
-      title: row.title, sub: row.id,
-      body: infoGrid(entries) + QualityWorkflow.caseReviewMarkup(row) + (attachment ? global.EmployeeData.issueFiles(row,attachment.files) : '') + (notes ? '<h4>处理记录</h4>' + notes : ''),
-      footer: act('问小质','issueRootCause',{id:row.id},'btn') +
-        (row.canAddNote ? act(row.canUpdateProgress ? '更新整改进度' : '补充处理记录','employeeIssueProgress',{id:row.id},'btn btn-primary') : '') +
-        (row.canRequestReview ? act('提交验收','caseReviewRequest',{id:row.id},'btn btn-primary') : '') +
-        act('关闭','__closeModal',{},'btn'),
-    });
-  }
-
   const Actions = global.Actions = {
     configureModelData: async () => {
       const api = '/qip-real-workbench/api/settings/model-data';
@@ -262,20 +237,6 @@ global.Scale = {
     },
     ...QualityWorkflow.actions,
     ...RemoteKnowledge.actions,
-    switchWorkbench: () => global.Workbench.switchDialog(),
-    openCompanyEntry: () => go('employeeLogin'),
-    employeeUpload: (a) => global.EmployeeData.upload(a),
-    employeeResumeUpload: () => global.EmployeeData.resumeUpload(),
-    employeeDataFromModal: () => {closeModal();return go('employeeData');},
-    employeeApi: () => global.EmployeeData.showApi(),
-    employeeApiRotate: () => global.EmployeeData.rotate(),
-    employeeApiRevoke: () => global.EmployeeData.revoke(),
-    employeeFeatures: () => global.EmployeeData.showFeatures(),
-    employeeMatters: ({ view }) => {
-      global.Workbench.setView(view);
-      Object.assign(global.MatterFilter, { status: view === 'assigned' ? 'open' : '', sev:'', ws:'', q:'', page:1 });
-      return go('matters');
-    },
     /* ---------- 今天 / 小质 / 事项 ---------- */
     toggleXiaozhi: () => global.XiaoZhi.toggle(),
     openXiaozhi: () => global.XiaoZhi.open(),
@@ -403,7 +364,6 @@ global.Scale = {
     issueDetail: async (a) => {
       const r = await API.get('/qip-real-workbench/api/issues/' + encodeURIComponent(a.id));
       const x = r.row; if (!x) return toast('问题不存在', 'err');
-      if (global.Workbench.employee()) return showEmployeeIssue(x);
       // 工位串里可能已带车间名前缀（如「四车间三线·充电口盖安装」），避免重复拼
       const wsName = x.workshop || '';
       const stName = x.station || '';
@@ -426,16 +386,19 @@ global.Scale = {
         footer: `${act('AI 根因分析', 'issueRootCause', { id:x.id }, 'btn btn-ai')}
                  ${act('升级为 8D 项目', 'projectFromIssue', { id: x.id }, 'btn btn-primary')}
                  ${x.projectId ? act('查看项目', 'projectDetail', { id: x.projectId }, 'btn') : ''}
-                 ${x.review?.state==='pending' ? act('处理验收','caseReviewDecision',{id:x.id},'btn btn-primary') : ''}
+                 ${x.review?.state==='pending' ? act('处理验收','caseReviewDecision',{id:x.id},'btn btn-primary')
+                   : x.reviewRequired && x.status!=='已关闭' ? act('提交验收','caseReviewRequest',{id:x.id},'btn') : ''}
                  ${x.status!=='已关闭' && x.review?.state!=='pending' ? act('更新状态','issueUpdateDlg',{id:x.id},'btn') + act('指派与预警','issueAssignment',{id:x.id},'btn') : ''}
                  ${act('关闭', '__closeModal', {}, 'btn')}`,
       });
     },
     issueAssignment: async ({ id }) => {
       const base = '/qip-real-workbench/api/';
-      const [{ row }, { accounts }] = await Promise.all([API.get(base+'issues/'+encodeURIComponent(id)), API.get(base+'signing/accounts')]);
-      const options = [{ value:'', label:'待指派' }, ...(!global.Signing.state.configured ? [{value:'local',label:'本机使用者'}] : []),
-        ...accounts.map((p)=>({value:p.memberId,label:p.name+' · '+(p.workshop||p.username)}))];
+      const [{ row }, { rows: members }] = await Promise.all([
+        API.get(base+'issues/'+encodeURIComponent(id)), API.get(base+'members',{limit:500}),
+      ]);
+      const options = [{value:'',label:'待指派'},{value:'local',label:'本机使用者'},
+        ...members.map((person)=>({value:person.id,label:[person.name,person.dept].filter(Boolean).join(' · ')}))];
       const canPublish = ['A','B'].includes(row.severity) && row.status !== '已关闭' && !!row.workshop;
       modal({
         title: '指派与车间预警', sub: row.title,
@@ -443,7 +406,7 @@ global.Scale = {
           UI.input('ownerMemberId', row.ownerMemberId || '', { type:'select', options }) + '</label>' +
           '<label class="qip-business-field full">整改截止日期'+UI.input('dueAt',String(row.dueAt||'').slice(0,10),{type:'date'})+'</label>' +
           (canPublish ? '<div class="full">' + UI.input('workshopWarning', !!row.workshopWarning, { type:'checkbox', label:'向'+row.workshop+'发布 A/B 级预警' }) + '</div>' +
-          '<label class="qip-business-field full">预警内容（与事项标题一起公开）' + UI.input('warningMessage', row.warningMessage || '',
+          '<label class="qip-business-field full">预警内容' + UI.input('warningMessage', row.warningMessage || '',
             { type:'textarea', rows:3, placeholder:'写清需知晓的风险和现场处理要求' }) + '</label>' : '') + '</div>',
         footer: act('取消','__closeModal',{},'btn') + act('保存','issueAssignmentSave',{id,owner:row.owner},'btn btn-primary'),
       });
@@ -453,32 +416,9 @@ global.Scale = {
       await API.put('/qip-real-workbench/api/issues/'+encodeURIComponent(id), {...values, owner:values.ownerMemberId ? owner : '待指派'});
       closeModal(); toast('指派与预警已保存','ok'); await refresh();
     },
-    employeeIssueProgress: async ({ id }) => {
-      const { row } = await API.get('/qip-real-workbench/api/issues/'+encodeURIComponent(id));
-      if (!row.canAddNote) return;
-      const options = ['整改中', 'QRQC 跟踪', '监控中'];
-      const progress = row.canUpdateProgress
-        ? '<label class="qip-business-field full">在办状态' + UI.input('status', options.includes(row.status) ? row.status : '整改中', { type:'select', options }) + '</label>' +
-          '<label class="qip-business-field full">临时措施' + UI.input('containment', row.containment || '', { type:'textarea', rows:2 }) + '</label>' +
-          '<label class="qip-business-field full">验证结果' + UI.input('verifyResult', row.verifyResult || '', { type:'textarea', rows:2 }) + '</label>'
-        : '';
-      modal({
-        title:row.canUpdateProgress ? '更新整改进度' : '补充处理记录', sub:row.title,
-        body:'<div class="qip-business-form">'+progress+'<label class="qip-business-field full">补充说明' +
-          UI.input('note','',{type:'textarea',rows:3,placeholder:'记录现场进展、证据编号或待确认事项'})+'</label></div>',
-        footer: act('取消','__closeModal',{},'btn') + act('保存','employeeIssueSave',{id},'btn btn-primary'),
-      });
-    },
-    employeeIssueSave: async ({ id }) => {
-      const values = UI.readForm(document.querySelector('.dm-panel'));
-      await API.put('/qip-real-workbench/api/issues/'+encodeURIComponent(id), values);
-      closeModal(); toast('处理记录已保存','ok'); await refresh();
-    },
     issueRootCause: ({id}) => {
       closeModal();
-      const instruction = global.Workbench.employee() ? '请根据我可见的记录，给出待核实的根因、验证方法和临时措施。'
-        : '请结合事项原件、真实数据和相关案例，给出按证据排序的根因假设、验证办法和临时围堵建议。';
-      return global.XiaoZhi.ask('分析事项 '+id+' 的根因。'+instruction,{issueId:id});
+      return global.XiaoZhi.ask('分析事项 '+id+' 的根因。请结合事项原件、真实数据和相关案例，给出按证据排序的根因假设、验证办法和临时围堵建议。',{issueId:id});
     },
     issueUpdateDlg: async (a) => {
       const { row } = await API.get('/qip-real-workbench/api/issues/'+encodeURIComponent(a.id));
@@ -499,54 +439,28 @@ global.Scale = {
       await API.put('/qip-real-workbench/api/issues/' + encodeURIComponent(a.id), body);
       closeModal(); toast('已保存', 'ok'); refresh();
     },
-    newIssue: async (options = {}) => {
-      const employee = global.Workbench.employee();
-      const fromChat = employee && options.fromChat === true;
-      if (employee && !await global.EmployeeOutbox.beforeIssue()) return;
-      const workshop = employee && global.Signing.state.actor?.workshop;
-      const products = fromChat ? [{value:'',label:'请选择涉及产品'},...PD(),{value:'__pending_product__',label:'待确认'}] : PD();
-      const dialog = modal({
-        width: 'narrow', title: fromChat ? '小质 · 核对异常上报' : employee ? '上报异常' : '发现问题',
-        sub: fromChat ? '核对异常现象、车间和产品，照片随事项提交' : employee ? '' : '保存时会自动做同构去重与相似案例匹配',
-        body: `${employee ? global.EmployeeOutbox.markup() : ''}<div class="form-row"><div class="fl">问题简述 *</div><div class="fc">${UI.input('title', '', { placeholder: '一句话描述' })}</div></div>
+    newIssue: () => {
+      modal({
+        width: 'narrow', title: '发现问题',
+        sub: '保存时会自动做同构去重与相似案例匹配',
+        body: `<div class="form-row"><div class="fl">问题简述 *</div><div class="fc">${UI.input('title', '', { placeholder: '一句话描述' })}</div></div>
                <div class="form-row"><div class="fl">详细描述</div><div class="fc">${UI.input('description', '', { type: 'textarea', rows: 3, placeholder: '现象、量化数据、发生时间、涉及批次/台数' })}</div></div>
-               <div class="form-row"><div class="fl">产品${fromChat?' *':''}</div><div class="fc">${UI.input('model', fromChat ? '' : PD()[0], { type: 'select', options: products })}</div></div>
-               <div class="form-row"><div class="fl">车间</div><div class="fc">${workshop ? esc(workshop) : UI.input('workshop', employee ? '' : WS()[3], { type: 'select', options: employee ? [{value:'',label:'请选择车间'},...WS()] : WS() })}</div></div>
+               <div class="form-row"><div class="fl">产品</div><div class="fc">${UI.input('model', PD()[0], { type: 'select', options: PD() })}</div></div>
+               <div class="form-row"><div class="fl">车间</div><div class="fc">${UI.input('workshop', WS()[3], { type: 'select', options: WS() })}</div></div>
                <div class="form-row"><div class="fl">工位</div><div class="fc">${UI.input('station', '', {})}</div></div>
                <div class="form-row"><div class="fl">批次</div><div class="fc">${UI.input('batch','',{})}</div></div>
                <div class="form-row"><div class="fl">发生时间</div><div class="fc">${UI.input('occurredAt','',{type:'datetime-local'})}</div></div>
                <div class="form-row"><div class="fl">来源</div><div class="fc">${UI.input('source', '现场', { type: 'select', options: ['现场', 'MES', 'AI 质检', '检验', '市场'] })}</div></div>
                <div class="form-row"><div class="fl">等级</div><div class="fc">${UI.input('severity', 'B', { type: 'select', options: [{ value: 'A', label: 'A（安全/法规/已流出）' }, { value: 'B', label: 'B（批量风险）' }, { value: 'C', label: 'C（个案）' }] })}</div></div>
-               ${employee ? '' : `<div class="form-row"><div class="fl">责任人</div><div class="fc">${UI.input('owner', '', {})}</div></div>
+               <div class="form-row"><div class="fl">责任人</div><div class="fc">${UI.input('owner', '', {})}</div></div>
                <div class="imp-hint" style="margin:14px 0 0;">
                  <span class="big">📱 可以手机拍拍拍导入问题</span>
                  <span class="imp-sub">批量时也可直接用 Excel / CSV 一键导入，表头写「问题描述、产品、车间、工位、来源、等级、责任人」即可。</span>
-               </div>`}`,
-          footer: `${act('取消', '__closeModal', {}, 'btn')}${fromChat?'':act('批量导入问题', 'importFile', { target: 'issues' }, 'btn')}${act(fromChat?'确认上报':employee?'提交上报':'保存并查重', 'issueCreate', {}, 'btn btn-primary')}`,
-          onClose: fromChat ? () => global.XiaoZhi.syncReportPhotos() : undefined,
+               </div>`,
+          footer: `${act('取消', '__closeModal', {}, 'btn')}${act('批量导入问题', 'importFile', { target: 'issues' }, 'btn')}${act('保存并查重', 'issueCreate', {}, 'btn btn-primary')}`,
       });
-      if (fromChat) {
-        dialog.dataset.xiaozhiReport='true';
-        await global.EmployeeOutbox.mount(dialog,{key:global.EmployeeOutbox.chatKey,initial:options.initial,requireScope:true});
-      } else if (employee) await global.EmployeeOutbox.mount(dialog);
     },
     issueCreate: async () => {
-      if (global.Workbench.employee()) {
-        const dialog = document.querySelector('.dm-overlay.show');
-        const result = await global.EmployeeOutbox.submitIssue(dialog);
-        if (!result) return;
-        const stillOpen = dialog.isConnected;
-        if (stillOpen) closeModal();
-        toast('已写入'+result.receipt.destination+' · '+result.row.id,'ok',6000);
-        if (dialog.dataset.xiaozhiReport==='true') {
-          global.XiaoZhi.reportReceipt(result);
-          void global.WorkbenchNotices?.refresh();
-          return;
-        }
-        await refresh();
-        if (stillOpen) return showEmployeeIssue(result.row);
-        return;
-      }
       const body = UI.readForm(document.querySelector('.dm-panel'));
       if (!body.title) return toast('请填写问题简述', 'warn');
       try {
@@ -883,25 +797,18 @@ global.Scale = {
 
     /* ---------- 审批 ---------- */
     newWorkflow: async ({projectId, issueId} = {}) => {
-      const employee = global.Workbench.employee();
-      await global.Signing.load();
-      const signing = global.Signing.state;
-      const names = (signing.approvers || []).filter((person) => person.memberId !== signing.actor?.memberId);
-      const library = employee ? { files:[] } : await API.get('/qip-real-workbench/api/enterprise-kb');
+      const library = await API.get('/qip-real-workbench/api/enterprise-kb');
       const project = projectId ? (await API.get('/qip-real-workbench/api/projects/'+encodeURIComponent(projectId))).row : null;
       const files = (library.files || []).filter((file) => !file.origin && file.effective && file.revisionState === 'released');
-      if (signing.configured && !names.length) return toast('需要一名可用且与提交人不同的审核人', 'warn');
       const fileOptions = files.map((file) => '<option value="' + esc(file.id) + '">' + esc(file.documentNumber + ' ' + file.revision + ' · ' + file.name) + '</option>').join('');
 
       modal({
         width: 'narrow', title: '发起 OA 审批',
-        body: `<div class="form-row"><div class="fl">流程类型</div><div class="fc">${employee ? '临时措施审批' : UI.input('type', '8D永久对策审批', { type: 'select', options: ['8D永久对策审批', '临时措施审批', '收益核定', '改进项目立项'] })}</div></div>
+        body: `<div class="form-row"><div class="fl">流程类型</div><div class="fc">${UI.input('type', '8D永久对策审批', { type: 'select', options: ['8D永久对策审批', '临时措施审批', '收益核定', '改进项目立项'] })}</div></div>
                <div class="form-row"><div class="fl">标题 *</div><div class="fc">${UI.input('title', project ? project.title+' · D5 永久对策' : '', {})}</div></div>
-               <div class="form-row"><div class="fl">关联编号</div><div class="fc">${UI.input('relatedId', issueId || project?.id || '', { placeholder: employee ? '填写本人事项编号（可选）' : '如 #QP-0377' })}</div></div>
+               <div class="form-row"><div class="fl">关联编号</div><div class="fc">${UI.input('relatedId', issueId || project?.id || '', { placeholder: '如 #QP-0377' })}</div></div>
                <div class="form-row"><div class="fl">审批内容</div><div class="fc">${UI.input('content', project?.stages?.D5?.content || project?.d5 || '', { type: 'textarea', rows: 4 })}</div></div>
-               ${signing.configured ? '<label class="qip-business-field">审批人<select class="inp" name="approverIds" multiple required>' + names.map((person) => '<option value="' + esc(person.memberId) + '">' + esc(person.name) + '</option>').join('') + '</select></label>' : ''}
                ${fileOptions ? '<label class="qip-business-field">引用生效文件（可多选）<select class="inp" name="documentIds" multiple>' + fileOptions + '</select></label>' : ''}
-               ${global.Signing.delegateField()}
                <div class="form-row"><div class="fl">加急</div><div class="fc">${UI.input('urgent', false, { type: 'checkbox', label: '加急处理' })}</div></div>`,
         footer: `${act('取消', '__closeModal', {}, 'btn')}${act('提交', 'wfDo', { requestId: crypto.randomUUID() }, 'btn btn-primary')}`,
       });
@@ -909,13 +816,12 @@ global.Scale = {
     wfDo: async (a) => {
       const panel = document.querySelector('.dm-panel');
       const f = UI.readForm(panel);
-      if (global.Workbench.employee()) f.type = '临时措施审批';
-      for (const name of ['approverIds', 'documentIds']) {
+      for (const name of ['documentIds']) {
         const select = panel.querySelector('[name="' + name + '"]');
         if (select) f[name] = [...select.selectedOptions].map(({value}) => value);
       }
       if (!f.title) return toast('请填写标题', 'warn');
-      const r = await API.post('/qip-real-workbench/api/actions/oa_start_workflow', { requestId: a.requestId, args: f, ...global.Signing.signingData() });
+      const r = await API.post('/qip-real-workbench/api/actions/oa_start_workflow', { requestId: a.requestId, args: f });
       if (!r.ok) return toast(r.result?.error || r.error || '提交失败', 'err');
       closeModal(); toast('已发起审批 ' + r.result.审批单号, 'ok'); refresh();
     },
@@ -925,21 +831,18 @@ global.Scale = {
       const w = (await API.get('/qip-real-workbench/api/workflows/' + encodeURIComponent(a.id))).row;
       const names = w.approvers?.length ? w.approvers.filter((person) => person.status === 'pending').map((person) => person.name) : ['当前用户'];
       if (!w.canApprove || w.status !== 'pending') return toast('您当前没有这张单的待审批任务', 'warn');
-      if (global.Signing.state.configured) await global.Signing.load();
       const decisionLabel = a.decision === 'approved' ? '批准' : '驳回';
       modal({
         width: 'narrow', title: decisionLabel + '审批单', sub: w.id,
-        body: (global.Signing.state.configured
-          ? '<p>当前签核人 · ' + esc(global.Signing.state.actor?.name || '') + '</p>' + global.Signing.delegateField({ ids:w.approvalDelegations, direct:w.approveAsSelf })
-          : '<div class="form-row"><div class="fl">本地审批身份</div><div class="fc">' + UI.input('approver', names[0], { type: 'select', options: names }) + '</div></div>') +
-          (w.countermeasure ? '<div><strong>待签核的 D5 永久对策</strong><p style="white-space:pre-wrap">'+esc(w.countermeasure)+'</p></div>' : '') +
+        body: '<div class="form-row"><div class="fl">本地审批身份</div><div class="fc">' + UI.input('approver', names[0], { type: 'select', options: names }) + '</div></div>' +
+          (w.countermeasure ? '<div><strong>待审批的 D5 永久对策</strong><p style="white-space:pre-wrap">'+esc(w.countermeasure)+'</p></div>' : '') +
           '<div class="form-row"><div class="fl">审批意见</div><div class="fc">' + UI.input('opinion', '', { type: 'textarea', rows: 3 }) + '</div></div>',
         footer: act('取消', '__closeModal', {}, 'btn') + act('确认' + decisionLabel, 'wfDecisionDo', a, 'btn btn-primary'),
       });
     },
     wfDecisionDo: async (a) => {
       const body = UI.readForm(document.querySelector('.dm-panel'));
-      const result = await API.post('/qip-real-workbench/api/workflows/' + encodeURIComponent(a.id) + '/decision', { ...body, decision: a.decision, ...global.Signing.signingData() });
+      const result = await API.post('/qip-real-workbench/api/workflows/' + encodeURIComponent(a.id) + '/decision', { ...body, decision: a.decision });
       closeModal();
       toast(result.row.status === 'pending' ? '已记录，等待其他审批人' : result.row.status === 'approved' ? '会签已通过' : '已驳回', 'ok');
       refresh();
@@ -948,13 +851,13 @@ global.Scale = {
       const w = (await API.get('/qip-real-workbench/api/workflows/' + encodeURIComponent(a.id))).row;
       modal({
         width:'narrow', title:'重新提交审批',
-        body:UI.input('content', w.content || '', { type:'textarea', rows:6 }) + global.Signing.delegateField(),
+        body:UI.input('content', w.content || '', { type:'textarea', rows:6 }),
         footer:act('取消','__closeModal',{},'btn') + act('重新提交','wfResubmitDo',a,'btn btn-primary'),
       });
     },
     wfResubmitDo: async (a) => {
       const fields = UI.readForm(document.querySelector('.dm-panel'));
-      await API.post('/qip-real-workbench/api/workflows/' + encodeURIComponent(a.id) + '/resubmit', { ...fields, ...global.Signing.signingData() });
+      await API.post('/qip-real-workbench/api/workflows/' + encodeURIComponent(a.id) + '/resubmit', fields);
       toast('已重新提交审批','ok');
       closeModal();
       refresh();
@@ -962,7 +865,7 @@ global.Scale = {
     wfDetail: async (a) => {
       const url = '/qip-real-workbench/api/workflows/' + encodeURIComponent(a.id) + '/history';
       const { workflow: w } = await API.get(url);
-      const downloadQuery = global.Workbench.employee() ? '?download=1&workbench=employee' : '?download=1';
+      const downloadQuery = '?download=1';
       const files = (w.libraryRefs || []).map((file) => '<li><a href="/qip-real-workbench/api/enterprise-kb/files/' + encodeURIComponent(file.id) + '" download>' +
         esc([file.documentNumber, file.revision, file.name].join(' · ')) + '</a></li>').join('');
       modal({
@@ -1236,9 +1139,9 @@ global.Scale = {
     },
     importApply: async (_a, button) => {
       const draft = importDraft;
-      if (!draft?.result || !draft.result.accepted && !global.Workbench.employee()) return;
+      if (!draft?.result || !draft.result.accepted) return;
       button.disabled = true;
-      const allowPartial = !!document.querySelector('#importPartial')?.checked || global.Workbench.employee() && !draft.result.accepted;
+      const allowPartial = !!document.querySelector('#importPartial')?.checked;
       try {
         const r = await API.importFile(draft.file, draft.target, { ...draft.options, sheet: draft.result.sheet,
           previewId: draft.result.previewId, commit: true, allowPartial });
@@ -1250,8 +1153,7 @@ global.Scale = {
         await refresh();
         if (r.review.length) modal({title:'问题清单待复核',body:'<p>以下行与现有事项相似，请核对是否为同一事件。</p><ul>'+r.review.map(({line,id})=>
           '<li>第 '+line+' 行'+(id?' · '+act(esc(id),'issueDetail',{id},'btn btn-sm'):' · 请管理员核对')+'</li>').join('')+'</ul>',
-          footer:global.Workbench.employee() ? act('查看导入记录','employeeDataFromModal',{},'btn btn-primary')
-            : act('查看导入原件','openImportedFiles',{target:draft.target},'btn btn-primary')});
+          footer:act('查看导入原件','openImportedFiles',{target:draft.target},'btn btn-primary')});
       } catch (error) {
         button.disabled = false;
         toast(error.message, 'err');
@@ -1323,7 +1225,7 @@ global.Scale = {
         title: '清空业务数据', sub: '请核对将被清空的台账',
         body: `<p>真实记录会一并清空。企业知识库、体系文件及回收站、人员、供应商台账、历史导出和设置继续保留。</p>
           ${infoGrid(rows)}
-          <div class="qip-business-actions">${global.Signing.backupButtons({ restore: false })}</div>
+          <div class="qip-business-actions">${global.BusinessControls.backupButtons({ restore: false })}</div>
           <form data-clear-business><label class="qip-business-field">输入「清空业务数据」确认
             <input class="inp" type="text" name="confirm" autocomplete="off" required></label>
             <div class="qip-business-actions" style="margin-top:12px">
@@ -1379,11 +1281,11 @@ global.Scale = {
         (r.review.length ? '<p>待复核的相似事项 '+r.review.map(({line,id})=>'第 '+line+' 行'+(id?'（'+esc(id)+'）':'')).join('、')+'</p>' : '') +
         (r.preview.length ? table(r.preview[0].map((value) => esc(String(value ?? ''))), r.preview.slice(1).map((row) => row.map((value) => esc(String(value ?? ''))))) : '') +
         '<details' + (r.mappingErrors.length ? ' open' : '') + '><summary>调整列映射</summary>' + mapping + '</details>' +
-        (changes ? '<p>请绑定到现有 SPC 特性。需要新特性时，请在管理端维护特性和车间后重新预检。</p>' + changes : '') +
+        (changes ? '<p>请绑定到现有 SPC 特性。需要新特性时，请在平台维护特性和车间后重新预检。</p>' + changes : '') +
         (r.mappingErrors.length || r.errors.length ? '<details open><summary>预检问题</summary><p>' + [...r.mappingErrors, ...r.errors].map(esc).join('<br>') + '</p></details>' : '') +
         (r.pending || r.rejected ? '<p><label><input type="checkbox" id="importPartial"> 只导入有效行，暂缓其他行</label></p>' : ''),
       footer: act('关闭','__closeModal',{},'btn') + (r.accepted ? act('确认导入 '+r.accepted+' 行','importApply',{},'btn btn-primary') :
-        global.Workbench.employee() && !r.mappingErrors.length && (r.pending||r.rejected||r.review.length) ? act('保留待修正回执','importApply',{},'btn btn-primary') : ''),
+        ''),
     });
     document.getElementById('importSheet').onchange = async (event) => {
       draft.options = {...(draft.options.receiptId?{receiptId:draft.options.receiptId}:{}),sheet:Number(event.target.value)};
@@ -1503,19 +1405,13 @@ global.Scale = {
     });
   }
   document.getElementById('qipMobileMenuButton').onclick = () => {
-    if (!global.Workbench.ready()) return;
-    let groups;
-    if (global.Workbench.employee()) {
-      groups = mobileLinks(document.querySelectorAll('#employeeNav a'));
-    } else {
-      groups = [...document.querySelectorAll('#nav .nav-menu')].filter((menu) => menu.style.display !== 'none').map((menu) => {
+    const groups = [...document.querySelectorAll('#nav .nav-menu')].filter((menu) => menu.style.display !== 'none').map((menu) => {
         const group = document.createElement('section');
         const title = document.createElement('h2');
         title.textContent = menu.querySelector('.nav-parent').textContent.replace('▾','').trim();
         group.append(title, ...mobileLinks(menu.querySelectorAll('.nav-drop a')));
         return group;
-      });
-    }
+    });
     mobileMenuBody.replaceChildren(...groups);
     mobileMenu.showModal();
   };
@@ -1541,7 +1437,7 @@ global.Scale = {
       closeNavMenus(true);
       closeModal();
     }
-    if (global.Workbench.ready() && !global.Workbench.employee() && (e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); Actions.openSearch(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); Actions.openSearch(); }
   });
   // 质量工具浮层点击遮罩关闭
   document.addEventListener('click', (e) => {
@@ -1560,13 +1456,16 @@ global.Scale = {
      启动
      ================================================================== */
   (async function boot() {
-    if (!(await global.Signing.boot()) || !global.Workbench.boot()) return;
+    const entry = new URL(location.href);
+    if (entry.searchParams.has('qipView')) {
+      entry.searchParams.delete('qipView');
+      history.replaceState(null, '', entry);
+    }
     await loadBootstrap();
-    if (!global.Workbench.employee()) global.QWizard.menu();
+    global.QWizard.menu();
     const p = location.hash.slice(1) || 'today';
-    await go(Pages[p] ? p : 'today',{replace:true});
+    await go(p,{replace:true});
     if (p === 'xiaozhi') global.XiaoZhi.open();
-    if (global.Workbench.employee()) return;
     if (State.bootstrap?.workspaceWelcome) {
       const panel = modal({
         width: 'narrow', title: '欢迎使用全质开源质量平台',

@@ -129,9 +129,6 @@ function buildTools() {
         if (!host.modelDataAllowed()) {
           return {ok:false,error:'企业数据当前只在平台本地处理。请在平台业务页面查看。'};
         }
-        if (host.signingConfigured()) {
-          return { ok: false, error: '请登录全质开源质量平台，在小质中按工作台权限使用质量数据。' };
-        }
         if (def.ds === 'qip_workbench_db_status') {
           const info = host.store.persist ? host.store.persist.info() : { engine: 'json', path: host.store.file };
           return {

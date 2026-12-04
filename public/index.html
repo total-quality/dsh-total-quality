@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="enterprise-survey.css?v=20261126-survey-dates">
 <link rel="stylesheet" href="xiaozhi.css?v=2.0.49">
 <link rel="stylesheet" href="business-controls.css?v=2.0.44">
-<link rel="stylesheet" href="workbench.css?v=2.0.46">
+<link rel="stylesheet" href="workbench.css?v=20261204-workspace">
 <link rel="stylesheet" href="remote-knowledge.css?v=2.0.43">
-<link rel="stylesheet" href="responsive.css?v=2.0.48">
+<link rel="stylesheet" href="responsive.css?v=20261204-workspace">
 </head>
-<body class="wb-locked">
+<body>
 <div class="app">
 
   <header class="topnav">
@@ -22,7 +22,7 @@
       <div class="logo-icon">全</div>
       <div class="brand-txt">
         <div class="logo-name" id="brandName">全质开源质量平台</div>
-        <div class="logo-sub"><span class="logo-badge">中小企业版</span><span class="logo-badge wb-badge" id="workbenchBadge" hidden></span></div>
+        <div class="logo-sub"><span class="logo-badge">中小企业版</span></div>
       </div>
     </div>
 
@@ -33,7 +33,6 @@
           <a class="nav-item active" data-page="today" href="#today">今天</a>
           <button type="button" class="nav-item xiaozhi-menu" data-act="toggleXiaozhi" aria-controls="xiaozhiPane" aria-expanded="false">小质</button>
           <a class="nav-item" data-page="matters" href="#matters">事项</a>
-          <a class="nav-item" data-page="supervision" href="#supervision">质量待处理</a>
         </div>
       </div>
 
@@ -72,7 +71,6 @@
           <a class="nav-item" data-page="companyLibrary" href="#companyLibrary">企业知识库</a>
           <a class="nav-item" data-page="remoteKnowledge" href="#remoteKnowledge">远程知识库</a>
           <a class="nav-item" data-page="qualityQuestions" href="#qualityQuestions">问问题</a>
-          <a class="nav-item" data-page="employeeAccounts" href="#employeeAccounts">员工账号</a>
           <a class="nav-item" data-page="growth" href="#growth">员工成长中心</a>
         </div>
       </div>
@@ -81,20 +79,10 @@
         <button type="button" class="nav-item nav-parent" aria-expanded="false">帮助<span class="caret">▾</span></button>
         <div class="nav-drop">
           <a class="nav-item" data-page="arch" href="#arch">DeepSeek 插件架构</a>
-          <a class="nav-item" data-page="mobile" href="#mobile">手机使用</a>
           <a class="nav-item" data-page="settings" href="#settings">系统设置</a>
           <a class="nav-item" href="platform-site/index.html" target="_blank" rel="noopener">平台帮助</a>
         </div>
       </div>
-    </nav>
-
-    <nav class="nav" id="employeeNav" aria-label="员工端导航">
-      <a class="nav-item" data-page="today" href="#today">我的工作</a>
-      <a class="nav-item" data-page="matters" href="#matters">事项</a>
-      <a class="nav-item" data-page="approval" href="#approval">审批与进度</a>
-      <a class="nav-item" data-page="employeeDocuments" href="#employeeDocuments">现行文件</a>
-      <a class="nav-item" data-page="employeeData" href="#employeeData">数据接入</a>
-      <a class="nav-item" data-page="settings" href="#settings">设置</a>
     </nav>
 
     <div class="nav-right">
@@ -103,9 +91,7 @@
       <span class="ds-chip" id="chipModel">模型未配置</span><span class="ds-chip pu">深度推理</span>
       <span class="ds-chip" id="chipStatus">检查中…</span>
       <div class="nav-org" id="navOrg">某制造型企业 · 质量改进部门</div>
-      <button type="button" class="avatar wb-manager-only" data-act="goto" data-args='{"page":"init"}' aria-label="我 · 企业基础信息与体系调研" title="企业基础信息与体系调研">我</button>
-      <a class="btn btn-primary wb-employee-only wb-employee-auth" id="workbenchEmployeeLogin" href="#employeeLogin" rel="noopener noreferrer" hidden>员工登录</a>
-      <button type="button" class="avatar wb-employee-only wb-employee-auth" id="workbenchEmployeeIdentity" data-act="goto" data-args='{"page":"settings"}' aria-label="个人设置" title="个人设置" hidden>我</button>
+      <button type="button" class="avatar" data-act="goto" data-args='{"page":"init"}' aria-label="我 · 企业基础信息与体系调研" title="企业基础信息与体系调研">我</button>
     </div>
   </header>
 
@@ -141,21 +127,11 @@
       <div class="xiaozhi-messages" id="xiaozhiMessages" role="log" aria-label="小质对话"></div>
       <section class="xiaozhi-history" id="xiaozhiHistory" aria-label="小质历史对话" hidden></section>
       <form class="xiaozhi-compose" id="xiaozhiForm">
-        <div id="xiaozhiPhotoTray" class="xz-photo-tray" hidden></div>
         <label for="xiaozhiInput" class="xiaozhi-sr">向小质提问</label>
         <textarea id="xiaozhiInput" rows="3" maxlength="6000" placeholder="输入问题，例如：类似的来料异常以前怎么处理？"></textarea>
         <div class="xiaozhi-compose-actions">
           <span class="xiaozhi-shortcut">Enter 发送 · Shift + Enter 换行</span>
           <span class="xiaozhi-voice-status" id="xiaozhiVoiceStatus" role="status"></span>
-          <input type="file" id="xiaozhiPhotoInput" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple hidden>
-          <button type="button" id="xiaozhiPhotoButton" class="xiaozhi-voice" title="添加照片" aria-label="添加照片" hidden>
-            <svg class="xz-voice-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="14" rx="2"></rect>
-              <circle cx="8" cy="9.5" r="1.3"></circle>
-              <path d="m4 16 4.4-4 2.9 2.6 3.7-4 5 5.5" stroke-linejoin="round"></path>
-            </svg>
-          </button>
-          <button type="button" id="xiaozhiReportButton" class="btn btn-sm" hidden>上报</button>
           <button type="button" id="xiaozhiVoice" class="xiaozhi-voice" data-phase="idle" aria-label="语音输入" aria-pressed="false" title="语音输入">
             <svg class="xz-voice-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
               <rect x="9" y="2.5" width="6" height="12" rx="3"></rect>
@@ -183,36 +159,32 @@
 
 <div id="toastWrap"></div>
 
-<script src="js/api.js?v=2.0.48"></script>
+<script src="js/api.js?v=20261204-workspace"></script>
 <script src="vendor/markdown-it-15.0.3.umd.min.js"></script>
 <script src="js/ui.js?v=2.0.47"></script>
-<script src="js/employee-outbox.js?v=2.0.49"></script>
-<script src="js/xiaozhi-report.js?v=2.0.49"></script>
 <script src="js/workbench-notices.js?v=2.0.48"></script>
 <script src="js/assistant-history.js?v=2.0.17"></script>
-<script src="js/pages-today.js?v=2.0.39"></script>
+<script src="js/pages-today.js?v=20261204-workspace"></script>
   <script src="js/pages-thanks.js"></script>
   <script src="js/pages-rdq.js?v=2.0.36"></script>
   <script src="js/pages-sqm.js?v=2.0.17"></script>
   <script src="js/pages-qtools.js"></script>
   <script src="js/pages-core.js?v=20261126-chat"></script>
-<script src="js/pages-analytics.js?v=2.0.39"></script>
-<script src="js/pages-kb.js?v=2.0.47"></script>
-<script src="js/pages-growth.js?v=2.0.47"></script>
-<script src="js/pages-company-knowledge.js?v=2.0.41"></script>
-<script src="js/business-controls.js?v=2.0.48"></script>
-<script src="js/pages-system.js?v=2.0.48"></script>
+<script src="js/pages-analytics.js?v=20261204-workspace"></script>
+<script src="js/pages-kb.js?v=20261204-workspace"></script>
+<script src="js/pages-growth.js?v=20261204-workspace"></script>
+<script src="js/pages-company-knowledge.js?v=20261204-workspace"></script>
+<script src="js/business-controls.js?v=20261204-workspace"></script>
+<script src="js/pages-system.js?v=20261204-workspace"></script>
 <script src="js/pages-qms.js?v=2.0.48"></script>
 <script src="js/survey-knowledge.js?v=20261124-survey-scope"></script>
 <script src="js/enterprise-survey.js?v=2.0.25"></script>
 <script src="js/tool-wizards.js"></script>
 <script src="js/xiaozhi-voice.js?v=2.0.31"></script>
-<script src="js/workbench.js?v=2.0.48"></script>
-<script src="js/quality-workflow.js?v=2.0.48"></script>
-<script src="js/employee-data.js?v=2.0.48"></script>
-<script src="js/xiaozhi.js?v=2.0.49"></script>
-<script src="js/remote-knowledge.js?v=2.0.43"></script>
-<script src="app.js?v=20261204-help"></script>
+<script src="js/quality-workflow.js?v=20261204-workspace"></script>
+<script src="js/xiaozhi.js?v=20261204-workspace"></script>
+<script src="js/remote-knowledge.js?v=20261204-workspace"></script>
+<script src="app.js?v=20261204-workspace"></script>
 </body>
 </html>
 

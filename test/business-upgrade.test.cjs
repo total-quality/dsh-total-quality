@@ -134,140 +134,66 @@ async function serve(t, data, mock = '') {
   return {call,base,stop};
 }
 
-test('supervisor records named accounts, employee identity and historical report attribution',async(t)=>{
-  const data=fs.mkdtempSync(path.join(os.tmpdir(),'qip-named-accounts-'));
-  const app=await serve(t,data);
-  let restarted;
-  t.after(async()=>{await app.stop();await restarted?.stop();fs.rmSync(data,{recursive:true,force:true});});
-  const {call}=app;
-  const example='isolated-named-account-secret';
-  const start={newMemberName:'  周质检主管  ',username:'qualitylead',password:example};
-  const employeeView={'X-QIP-Workbench':'employee'};
-  const {body:employeeSigning}=await call('signing',{headers:employeeView});
-  assert.equal(employeeSigning.setupAllowed,false);
-  assert.deepEqual(employeeSigning.members,[]);
-  await call('signing/setup',{method:'POST',status:403,payload:start,headers:employeeView});
-  await call('signing/setup',{method:'POST',status:403,payload:start,headers:{'X-Forwarded-For':'192.0.2.20'}});
-  const created=await call('signing/setup',{method:'POST',status:201,payload:start});
-  const admin=created.cookie;
-  assert.equal(created.body.actor.name,'周质检主管');
-  assert(created.body.actor.memberId);
-  const original=await call('signing/accounts',{cookie:admin});
-  const add={cookie:admin,method:'POST',payload:{newMemberName:'程检验员',username:'lineinspector',password:example,workshop:'一车间',role:'worker'}};
-  await call('signing/accounts',{...add,status:400,payload:{...add.payload,newMemberName:' \t '}});
-  const result=await call('signing/accounts',{...add,status:201});
-  const worker=result.body.row;
-  assert.equal(worker.name,'程检验员');
-  assert.equal(worker.workshop,'一车间');
-  await call('signing/accounts',{...add,status:409,payload:{...add.payload,newMemberName:'重复账号不应新增成员'}});
-  const visible=(await call('signing',{cookie:admin})).body.members;
-  assert(visible.some(row=>row.id===worker.memberId&&row.name==='程检验员'));
-  assert(!visible.some(row=>row.name==='重复账号不应新增成员'));
-  assert.equal((await call('signing/accounts',{cookie:admin})).body.accounts.length,original.body.accounts.length+1);
-  const mine=(await call('signing/login',{method:'POST',payload:{username:worker.username,password:example}})).cookie;
-  const options={method:'PUT',payload:{name:'程丽'}};
-  await call('signing/accounts/'+worker.id+'/name',{...options,cookie:mine,status:403});
-  const secondManager={role:'manager',newMemberName:'周代理主管',username:'backupmanager',password:example};
-  const managerView={'X-QIP-Workbench':'manager'};
-  await call('signing/accounts',{method:'POST',cookie:mine,status:403,payload:secondManager,headers:managerView});
-  await call('signing/setup',{method:'POST',cookie:mine,status:403,payload:secondManager,headers:managerView});
-  await call('signing/setup',{method:'POST',cookie:admin,status:409,payload:secondManager});
-  const {body:{row:supervisor}}=await call('signing/accounts',{method:'POST',cookie:admin,status:201,payload:secondManager});
-  assert.equal(supervisor.role,'manager');
-  const {body:{row:issue}}=await call('issues',{method:'POST',cookie:mine,payload:{title:'新员工现场上报',reporterName:'伪造姓名'}});
-  assert.equal(issue.reporterName,'程检验员');
-  const queue=(await call('workbench/supervision',{cookie:admin})).body.queue;
-  assert.equal(queue.find(row=>row.id===issue.id).reporterName,'程检验员');
-  await call('signing/accounts/'+worker.id+'/name',{...options,cookie:admin});
-  assert.equal((await call('signing',{cookie:mine})).body.actor.name,'程丽');
-  const historic=(await call('issues/'+encodeURIComponent(issue.id),{cookie:mine})).body.row;
-  assert.equal(historic.reporterName,'程检验员');
-  await app.stop();
-  restarted=await serve(t,data);
-  const login=(await restarted.call('signing/login',{method:'POST',payload:{username:worker.username,password:example}})).body.actor;
-  assert.equal(login.name,'程丽');
-  assert.equal(login.memberId,worker.memberId);
-});
-
-test('employee phone retries return the same server receipt and notices follow each handover', async (t) => {
-  const data=fs.mkdtempSync(path.join(os.tmpdir(),'qip-receipts-'));
-  const app=await serve(t,data);
-  let restarted;
-  t.after(async()=>{await app.stop();await restarted?.stop();fs.rmSync(data,{recursive:true,force:true});});
-  const {call}=app;
-  const password='fixture-reporting-password';
-  const manager=(await call('signing/setup',{method:'POST',status:201,payload:{newMemberName:'接班主管',username:'shiftlead',password}})).cookie;
-  const {body:{row:employee}}=await call('signing/accounts',{method:'POST',cookie:manager,status:201,payload:{
-    newMemberName:'现场员工',username:'worker',role:'worker',workshop:'一车间',password,
-  }});
-  const worker=(await call('signing/login',{method:'POST',payload:{username:employee.username,password}})).cookie;
-  const headers={'X-Forwarded-For':'192.0.2.7'};
-  const input={title:'同批轴套连续内径超差',severity:'A',clientRequestId:randomUUID()};
-  const submit={cookie:worker,headers,method:'POST',payload:input};
-  const [first,second]=await Promise.all([call('issues',submit),call('issues',submit)]);
-  assert.equal(first.body.row.id,second.body.row.id);
-  assert.equal(first.body.receipt.issueId,first.body.row.id);
-  assert.match(first.body.receipt.destination,/企业工作台/);
-  assert([first.body.duplicate,second.body.duplicate].includes(true));
-  const id=first.body.row.id;
-  await call('issues',{...submit,payload:{...input,title:'同一编号另一个事件'},status:409});
-  const notice=(await call('workbench/notices',{cookie:manager})).body.rows.find((entry)=>entry.issueId===id);
-  assert.equal(notice.kind,'unassigned');
-  await call('workbench/notices/ack',{cookie:worker,method:'POST',payload:{id:notice.id},status:404});
-  const acknowledged=await call('workbench/notices/ack',{cookie:manager,method:'POST',payload:{id:notice.id}});
-  assert.equal(acknowledged.body.rows.find(({id})=>id===notice.id).acknowledgedBy,'接班主管');
-  await call('issues/'+encodeURIComponent(id),{cookie:manager,method:'PUT',payload:{ownerMemberId:employee.memberId}});
-  const assigned=(await call('workbench/notices',{cookie:worker})).body.rows.find((row)=>row.issueId===id);
-  assert.equal(assigned.kind,'assigned');
-  await app.stop();
-  restarted=await serve(t,data);
-  const next=(await restarted.call('signing/login',{method:'POST',payload:{username:'worker',password}})).cookie;
-  const replay=await restarted.call('issues',{...submit,cookie:next});
-  assert.equal(replay.body.row.id,id);
-  assert.equal(replay.body.duplicate,true);
-});
-
-test('employee photo observation honors server policy and leaves the supervision queue untouched', async (t) => {
-  const data=fs.mkdtempSync(path.join(os.tmpdir(),'qip-observe-photo-'));
-  const {call,stop}=await serve(t,data,'photo-policy');
+test('unified workbench opens an existing workspace locally and retires role-specific access', async t => {
+  const data=fs.mkdtempSync(path.join(os.tmpdir(),'qip-unified-'));
+  const oldDirectory=path.join(data,'signing-accounts.json');
+  const formerDirectory=JSON.stringify({accounts:[{id:'former',role:'manager',memberId:'legacy',name:'历史人员'}],delegations:[]});
+  fs.writeFileSync(oldDirectory,formerDirectory);
+  const {call,stop,base}=await serve(t,data);
   t.after(async()=>{await stop();fs.rmSync(data,{recursive:true,force:true});});
-  const password='fixture-photo-observation';
-  const {cookie:manager}=await call('signing/setup',{method:'POST',status:201,payload:{newMemberName:'照片管理员',username:'lead',password}});
-  await call('signing/accounts',{cookie:manager,method:'POST',status:201,payload:{newMemberName:'检验员工',username:'worker',role:'worker',workshop:'一车间',password}});
-  const {cookie:worker}=await call('signing/login',{method:'POST',payload:{username:'worker',password}});
-  const dataUrl='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aMZsAAAAASUVORK5CYII=';
-  const payload={name:'现场照片.png',question:'检查照片表面',data:dataUrl};
-  const request={cookie:worker,method:'POST',payload};
-  await call('workbench/photo-observation',{...request,status:409});
-  await call('settings/model-data',{cookie:manager,method:'PUT',payload:{mode:'approved',confirm:'允许模型处理'}});
-  await call('workbench/photo-observation',{...request,payload:{...payload,data:'dGVzdA=='},status:400});
-  const {body}=await call('workbench/photo-observation',request);
-  assert.match(body.text,/需现场确认/);
-  const {body:{counts}}=await call('workbench/supervision',{cookie:manager});
-  assert.equal(counts.queue,0);
-  assert.deepEqual((await call('workbench/files',{cookie:worker})).body.files,[]);
+  assert.equal((await call('bootstrap')).body.ok,true);
+  const oldHeaders={'X-QIP-Workbench':'employee'};
+  assert.equal((await call('bootstrap',{headers:oldHeaders})).body.ok,true);
+  await call('bootstrap',{headers:{'X-Forwarded-For':'192.0.2.50'},status:403});
+  for (const [route,method] of [['signing','GET'],['signing/login','POST'],['signing/accounts','POST'],
+    ['workbench/employee','GET'],['workbench/data','GET'],['workbench/supervision','GET'],
+    ['workbench/files','POST'],['intake/records','POST'],['kb-federation/keys','POST']]) {
+    await call(route,{method,status:404});
+  }
+  const team=(await call('members',{method:'POST',payload:{name:'质量工程师',dept:'质量部'}})).body.row;
+  const issue=(await call('issues',{method:'POST',payload:{title:'抽样发现轴套尺寸偏大',description:'抽样 3 件超上限',model:'产品甲',workshop:'一车间'}})).body.row;
+  const issueId=encodeURIComponent(issue.id);
+  const assigned=(await call('issues/'+issueId,{method:'PUT',payload:{ownerMemberId:team.id,verifyResult:'复测 10 件均符合'}})).body.row;
+  assert.equal(assigned.owner,team.name);
+  const review=(await call('workbench/cases/'+issueId+'/request-review',{method:'POST',payload:{requestId:randomUUID(),note:'整改后复测 10 件合格'}})).body.row;
+  assert.equal(review.status,'验证中');
+  const accepted=(await call('workbench/cases/'+issueId+'/decision',{method:'POST',payload:{reviewId:review.review.id,decision:'accepted',opinion:'复测数据已核对'}})).body.row;
+  assert.equal(accepted.status,'已关闭');
+  const workflow=(await call('actions/oa_start_workflow',{method:'POST',payload:{requestId:randomUUID(),args:{title:'统一工作台审批',type:'临时措施审批'}}})).body;
+  assert.equal(workflow.ok,true);
+  const key=encodeURIComponent(workflow.result.审批单号);
+  const pending=(await call('workflows/'+key)).body.row;
+  let approved;
+  for (const {name} of pending.approvers) {
+    approved=(await call('workflows/'+key+'/decision',{method:'POST',payload:{decision:'approved',approver:name}})).body.row;
+  }
+  assert.equal(approved.status,'approved');
+  await call('backups',{method:'POST',status:201});
+  await call('remote-kb/status');
+  assert.equal(fs.readFileSync(oldDirectory,'utf8'),formerDirectory);
+  const html=await fetch(new URL('../?qipView=employee',base)).then(response=>response.text());
+  assert.match(html,/id="nav"/);
+  assert.doesNotMatch(html,/employeeNav|员工账号|员工签核|切换工作台/);
 });
 
-test('model access defaults to local, is acknowledged by the manager and respects named document scope', async (t) => {
+test('model access defaults to local, is acknowledged locally and respects named document scope', async (t) => {
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'qip-model-data-'));
   const {call,stop,base}=await serve(t,data,'local-policy');
   t.after(async()=>{await stop();fs.rmSync(data,{recursive:true,force:true});});
-  const password='fixture-model-policy-secret';
-  const manager=(await call('signing/setup',{method:'POST',status:201,payload:{newMemberName:'资料管理员',username:'lead',password}})).cookie;
-  assert.equal((await call('settings/model-data',{cookie:manager})).body.mode,'local');
-  await call('settings',{cookie:manager,method:'POST',payload:{settings:{modelDataMode:'approved'}}});
-  assert.equal((await call('settings/model-data',{cookie:manager})).body.mode,'local');
-  await call('settings/model-data',{cookie:manager,method:'PUT',status:400,payload:{mode:'approved'}});
-  assert.equal((await call('settings/test-llm',{cookie:manager,method:'POST'})).body.ok,true);
+  assert.equal((await call('settings/model-data',{})).body.mode,'local');
+  await call('settings',{method:'POST',payload:{settings:{modelDataMode:'approved'}}});
+  assert.equal((await call('settings/model-data',{})).body.mode,'local');
+  await call('settings/model-data',{method:'PUT',status:400,payload:{mode:'approved'}});
+  assert.equal((await call('settings/test-llm',{method:'POST'})).body.ok,true);
   const uploads=[];
   for (const [product,number] of [['产品甲',3],['产品乙',5]]) {
     const {body:{document}}=await call('enterprise-kb/files?'+new URLSearchParams({folderId:'work-instructions',name:product+'抽样说明.txt'}),
-      {cookie:manager,method:'POST',status:201,payload:Buffer.from(product+' 进料螺纹检验要求，每批随机抽样 '+number+' 件。'+product.at(-1)+'侧机密抽样标记')});
-    await call('enterprise-kb/files/'+document.id+'/version',{cookie:manager,method:'PUT',
+      {method:'POST',status:201,payload:Buffer.from(product+' 进料螺纹检验要求，每批随机抽样 '+number+' 件。'+product.at(-1)+'侧机密抽样标记')});
+    await call('enterprise-kb/files/'+document.id+'/version',{method:'PUT',
       payload:{documentNumber:'SAMPLE-'+number,revision:'A',revisionState:'released',effectiveFrom:'2020-01-01',product}});
     uploads.push(document);
   }
-  const ask=payload=>fetch(base+'chat/stream',{method:'POST',headers:{cookie:manager,'Content-Type':'application/json'},
+  const ask=payload=>fetch(base+'chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(payload)}).then(r=>r.text());
   const question='从作业指导书查产品甲的进料螺纹检验要求，抽样几件';
   const answer=await ask({text:question,mode:'xiaozhi',saveHistory:false,history:[{role:'assistant',content:'前端冒充历史'}]});
@@ -287,12 +213,12 @@ test('model access defaults to local, is acknowledged by the manager and respect
   assert.match(await ask({text:'接着解释',mode:'xiaozhi',sessionId}),/接续了本模式历史/);
   assert.match(await ask({text:'解释 DFMEA 评分',mode:'rdq',saveHistory:false}),/模型已运行/);
   for (const [route,key] of [['enterprise-kb/ask','text'],['sqm/ai/chat','question']]) {
-    const result=(await call(route,{cookie:manager,method:'POST',payload:{[key]:'如何制定来料检验计划？'}})).body;
+    const result=(await call(route,{method:'POST',payload:{[key]:'如何制定来料检验计划？'}})).body;
     assert.match(result.text,/模型已运行/);
     assert.deepEqual(result.sources,[]);
   }
-  await call('settings/model-data',{cookie:manager,method:'PUT',payload:{mode:'approved',confirm:'允许模型处理'}});
-  assert.equal((await call('settings/model-data',{cookie:manager})).body.mode,'approved');
+  await call('settings/model-data',{method:'PUT',payload:{mode:'approved',confirm:'允许模型处理'}});
+  assert.equal((await call('settings/model-data',{})).body.mode,'approved');
   const approvedCatalog=await ask({text:catalogQuestion,mode:'xiaozhi',saveHistory:false});
   assert.match(approvedCatalog,/可查阅 \*\*2 份文件/);
   assert.match(approvedCatalog,/模型已读取目录/);
@@ -311,45 +237,8 @@ test('model access defaults to local, is acknowledged by the manager and respect
   const grounded=await ask({text:question,mode:'xiaozhi',saveHistory:false});
   assert(grounded.includes(uploads[0].id));
   assert(!grounded.includes(uploads[1].id));
-  await call('settings/model-data',{cookie:manager,method:'PUT',payload:{mode:'local'}});
-  assert.equal((await call('settings/model-data',{cookie:manager})).body.mode,'local');
-});
-
-test('server migration restores employee identities and original files into an empty workspace', async (t) => {
-  const sourceDir=fs.mkdtempSync(path.join(os.tmpdir(),'qip-migrate-from-'));
-  const destDir=fs.mkdtempSync(path.join(os.tmpdir(),'qip-migrate-to-'));
-  const source=await serve(t,sourceDir);
-  const dest=await serve(t,destDir);
-  t.after(async()=>{
-    await source.stop();await dest.stop();
-    fs.rmSync(sourceDir,{recursive:true,force:true});fs.rmSync(destDir,{recursive:true,force:true});
-  });
-  const password='fixture-account-secret';
-  const passphrase='fixture-migration-passphrase';
-  const {cookie:manager}=await source.call('signing/setup',{method:'POST',status:201,payload:{newMemberName:'迁移主管',username:'lead',password}});
-  const {body:{row:employee}}=await source.call('signing/accounts',{method:'POST',cookie:manager,status:201,payload:{
-    newMemberName:'迁移员工',username:'worker',role:'worker',workshop:'一车间',password,
-  }});
-  const {cookie:worker}=await source.call('signing/login',{method:'POST',payload:{username:employee.username,password}});
-  const {body:{row:issue}}=await source.call('issues',{cookie:worker,method:'POST',payload:{title:'迁移保留现场事项'}});
-  const original=Buffer.from('原件检验记录，实测 12.70 N·m');
-  const {body:{id:file}}=await source.call('workbench/files?'+new URLSearchParams({name:'现场见证.txt',issueId:issue.id}),
-    {cookie:worker,method:'POST',status:201,payload:original});
-  const {body:{id}}=await source.call('backups',{cookie:manager,method:'POST',status:201,payload:{includeIdentity:true,passphrase}});
-  const {body:archive}=await source.call('backups/'+id,{cookie:manager,binary:true});
-  assert(!archive.includes(Buffer.from('passwordHash')));
-  const {body:preview}=await dest.call('backups/restore/prepare',{method:'POST',status:201,payload:archive});
-  assert.equal(preview.hasIdentity,true);
-  await dest.call('backups/restore/'+preview.id,{method:'POST',status:400,payload:{confirm:'还原',passphrase:'wrong-fixture-passphrase'}});
-  assert.equal((await dest.call('signing')).body.configured,false);
-  const {body:restored}=await dest.call('backups/restore/'+preview.id,{method:'POST',payload:{confirm:'还原',passphrase}});
-  assert.equal(restored.hasIdentity,true);
-  const login=await dest.call('signing/login',{method:'POST',payload:{username:'worker',password}});
-  assert.equal(login.body.actor.memberId,employee.memberId);
-  assert.equal(login.body.actor.role,'worker');
-  assert.equal(login.body.actor.workshop,'一车间');
-  assert.equal((await dest.call('issues/'+encodeURIComponent(issue.id),{cookie:login.cookie})).body.row.reporterName,'迁移员工');
-  assert.deepEqual((await dest.call('workbench/files/'+file,{cookie:login.cookie,binary:true})).body,original);
+  await call('settings/model-data',{method:'PUT',payload:{mode:'local'}});
+  assert.equal((await call('settings/model-data',{})).body.mode,'local');
 });
 
 test('growth metrics use persisted department records, effective documents and audited manager edits', async (t) => {
@@ -358,26 +247,20 @@ test('growth metrics use persisted department records, effective documents and a
   let restarted;
   t.after(async () => { await app.stop(); await restarted?.stop(); fs.rmSync(data, {recursive:true,force:true}); });
   const { call } = app;
-  const password = 'isolated-growth-check-secret';
-  const admin = (await call('signing/setup', {method:'POST', status:201,
-    payload:{newMemberName:'带教主管',username:'growthlead',password}})).cookie;
-  const get = (endpoint) => call(endpoint, {cookie:admin}).then(({body}) => body);
+  const get = endpoint => call(endpoint).then(({body}) => body);
   const before = await get('growth');
-  const {body:{row:worker}} = await call('signing/accounts', {method:'POST', cookie:admin, status:201,
-    payload:{newMemberName:'新入职员工',role:'worker',username:'trainee',password}});
-  const member = (await get('growth')).members.find(({id}) => id === worker.memberId);
-  const employee = (await call('signing/login', {method:'POST',payload:{username:worker.username,password}})).cookie;
-  await call('growth', {cookie:employee,status:403});
-  const update = {method:'PUT',cookie:admin,payload:{updatedAt:member.updatedAt, joinDepartment:true,
+  const {body:{row:member}} = await call('members',{method:'POST',payload:{name:'新入职员工',dept:'待调入'}});
+  await call('growth',{headers:{'X-Forwarded-For':'192.0.2.50'},status:403});
+  const update = {method:'PUT',payload:{updatedAt:member.updatedAt, joinDepartment:true,
     seniority:1, growthStage:2, skills:{'8D':90}}};
   const goals = { independentWeeks:5,firstPassTarget:92 };
-  await call('growth/goals', {method:'PUT',cookie:employee,payload:goals,status:403});
-  await call('growth/goals', {method:'PUT',cookie:admin,payload:{...goals,firstPassTarget:103},status:400});
-  await call('growth/goals', {method:'PUT',cookie:admin,payload:goals});
+  await call('growth/goals', {method:'PUT',headers:{'X-Forwarded-For':'192.0.2.50'},payload:goals,status:403});
+  await call('growth/goals', {method:'PUT',payload:{...goals,firstPassTarget:103},status:400});
+  await call('growth/goals', {method:'PUT',payload:goals});
   await call('growth/members/'+member.id, update);
   await call('growth/members/'+member.id, {...update,status:409});
   const {body:{document}} = await call('enterprise-kb/files?'+new URLSearchParams({folderId:'work-instructions',name:'新人检验训练.txt'}), {
-    method:'POST',cookie:admin,status:201,payload:Buffer.from('新人检验训练：抽查量具使用和测量误差。'),
+    method:'POST',status:201,payload:Buffer.from('新人检验训练：抽查量具使用和测量误差。'),
   });
   const active = await get('growth');
   assert.equal(active.documentCount,before.documentCount+1);
@@ -389,470 +272,17 @@ test('growth metrics use persisted department records, effective documents and a
   assert.equal(active.averages.find(({skill})=>skill==='数据分析').value,null);
   assert.deepEqual(active.goals,goals);
   assert(active.members.some((row)=>row.id===member.id&&row.dept===active.dept));
-  await call('enterprise-kb/files/'+document.id+'/version', {method:'PUT',cookie:admin,
+  await call('enterprise-kb/files/'+document.id+'/version', {method:'PUT',
     payload:{documentNumber:'TRAIN-01',revision:'A',revisionState:'released',effectiveFrom:'2099-01-01'}});
   assert.equal((await get('growth')).documentCount,before.documentCount);
   const audit = await get('audit?limit=10');
-  assert(audit.rows.some((row) => row.action==='更新带教目标' && row.user==='带教主管'));
+  assert(audit.rows.some((row) => row.action==='更新带教目标' && row.user==='本机使用者'));
   assert(audit.rows.some((row) => row.action==='更新成员带教档案'));
   await app.stop();
   restarted = await serve(t,data);
-  const session = (await restarted.call('signing/login', {method:'POST',payload:{username:'growthlead',password}})).cookie;
-  const {body:loaded} = await restarted.call('growth', {cookie:session});
+  const {body:loaded} = await restarted.call('growth');
   assert.deepEqual(loaded.goals,goals);
   assert.deepEqual(loaded.completed,active.completed);
-});
-
-test('employee and manager workbenches scope reads, writes, approvals and AI', async (t) => {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(),'qip-workbench-'));
-  const {call,base,stop} = await serve(t,data,'workbench');
-  t.after(async () => { await stop(); fs.rmSync(data,{recursive:true,force:true}); });
-  const employeeHeaders = {'X-QIP-Workbench':'employee'};
-  const local = {headers:employeeHeaders};
-  const localIssue = (await call('issues',{...local,method:'POST',payload:{title:'本机异常',workshop:'一车间'}})).body.row;
-  assert.deepEqual((await call('workbench/employee',local)).body.submitted.map(row=>row.id),[localIssue.id]);
-  assert.equal((await call('issues')).body.rows[0].id,localIssue.id);
-  const localApproval = (await call('actions/oa_start_workflow',{...local,method:'POST',payload:{
-    requestId:randomUUID(),args:{type:'临时措施审批',title:'单人临时措施',relatedId:localIssue.id},
-  }})).body.result.审批单号;
-  assert.equal((await call('workbench/employee',local)).body.approvals.length,0);
-  assert.equal((await call('workflows',local)).body.rows[0].canApprove,false);
-  await call('workflows/'+encodeURIComponent(localApproval)+'/decision',{...local,method:'POST',status:403,payload:{decision:'approved',approver:'当前用户'}});
-  assert.equal((await call('today/work')).body.projects.decisions[0].title,'单人临时措施');
-
-  const members = [];
-  for (const name of ['主管甲','主管乙','一车间员工','二车间员工']) {
-    members.push((await call('members',{method:'POST',payload:{name}})).body.row);
-  }
-  const [manager, deputy, worker, outsider] = members;
-  const password = 'isolated-test-password';
-  const managerSession = (await call('signing/setup',{method:'POST',status:201,payload:{memberId:manager.id,username:'manager',password}})).cookie;
-  async function add(member, username, role, workshop) {
-    return (await call('signing/accounts',{method:'POST',cookie:managerSession,status:201,
-      payload:{memberId:member.id,username,role,workshop,password}})).body.row;
-  }
-  const delegate = await add(deputy,'deputy','manager','一车间');
-  const employee = await add(worker,'worker','worker','一车间');
-  await add(outsider,'outsider','worker','二车间');
-  const login = async (username) => (await call('signing/login',{method:'POST',payload:{username,password}})).cookie;
-  const signed = {cookie:managerSession};
-  const mine = {cookie:await login('worker')};
-  const outside = {cookie:await login('outsider')};
-  const delegateSession = {cookie:await login('deputy'),headers:employeeHeaders};
-  const makeIssue = async (ctx,title,description,workshop) =>
-    (await call('issues',{...ctx,method:'POST',payload:{title,description,workshop,severity:'A'}})).body.row;
-  const assigned = await makeIssue(signed,'本人待办','真实待办证据','一车间');
-  const warning = await makeIssue(signed,'一车间预警','内部保密原件','一车间');
-  const hidden = await makeIssue(signed,'二车间保密事项','仅管理端可见','二车间');
-  const reported = await makeIssue(mine,'本人上报异常','我上报的证据','二车间');
-  assert.equal(reported.workshop,'一车间');
-  const issuePath = (row) => 'issues/'+encodeURIComponent(row.id);
-  await call(issuePath(assigned),{...signed,method:'PUT',payload:{ownerMemberId:worker.id}});
-  await call(issuePath(warning),{...signed,method:'PUT',payload:{workshopWarning:true,warningMessage:'本车间请复测'}});
-  await call('tools/oa_push_todo',{...signed,method:'POST',payload:{user:worker.name,title:'领取扭矩检具'}});
-  const tasks = (await call('workbench/employee',mine)).body;
-  assert.deepEqual(tasks.assigned.map(row=>row.id),[assigned.id]);
-  assert.deepEqual(tasks.submitted.map(row=>row.id),[reported.id]);
-  assert.equal(tasks.warnings[0].description,'本车间请复测');
-  assert.equal(tasks.approvals.length,0);
-  assert.equal(tasks.todos[0].title,'领取扭矩检具');
-  assert.equal((await call('workbench/employee',outside)).body.warnings.length,0);
-  assert.equal((await call('matters',mine)).body.total,3);
-  assert.equal((await call(issuePath(warning),mine)).body.row.description,'本车间请复测');
-  await call(issuePath(hidden),{...mine,status:404,headers:{'X-QIP-Workbench':'manager'}});
-  await call(issuePath(warning),{...mine,method:'PUT',status:403,payload:{note:'不能写'}});
-  await call(issuePath(assigned),{...outside,method:'PUT',status:404,payload:{note:'不能写'}});
-  await call(issuePath(assigned),{...mine,method:'PUT',status:403,payload:{status:'已关闭'}});
-  await call(issuePath(assigned),{...mine,method:'PUT',payload:{status:'监控中',note:'整改证据已补齐'}});
-  assert.equal((await call(issuePath(assigned),signed)).body.row.history.at(-1).user,worker.name);
-  await call('todos/'+tasks.todos[0].id,{...outside,method:'PUT',status:404,payload:{done:true}});
-  for (const endpoint of ['data/management','kpi/overview','enterprise-kb','reports/download/any.docx']) {
-    await call(endpoint,{...mine,status:403});
-  }
-  for (const endpoint of ['tools/problem_list','data/clear','chat/confirm']) {
-    await call(endpoint,{...mine,method:'POST',status:403,payload:{}});
-  }
-  const runChat = async (cookie, text, issueId, status=200) => {
-    const response = await fetch(base+'chat/stream',{method:'POST',headers:{cookie,'Content-Type':'application/json'},
-      body:JSON.stringify({mode:'xiaozhi',text,issueId,sessionId:'xz-workbench-test'})});
-    assert.equal(response.status,status);
-    return response.text();
-  };
-  const reply = await runChat(mine.cookie,'今天我有哪些待办或预警？');
-  assert.match(reply,/本人待办/);
-  assert.match(reply,/领取扭矩检具/);
-  assert.doesNotMatch(reply,/二车间保密事项|内部保密原件/);
-  await runChat(mine.cookie,'分析指定事项',hidden.id,404);
-  await call('todos/'+tasks.todos[0].id,{...mine,method:'PUT',payload:{done:true}});
-  assert.equal((await call('workbench/employee',mine)).body.todos.length,0);
-
-  const grant = (await call('signing/delegations',{...signed,method:'POST',status:201,
-    payload:{accountId:delegate.id,until:new Date(Date.now()+86400000).toISOString(),reason:'班次交接'}})).body.row;
-  const requestId = randomUUID();
-  const payload = {requestId,args:{type:'临时措施审批',title:'现场围堵审批',approverIds:[manager.id],relatedId:reported.id}};
-  const id = (await call('actions/oa_start_workflow',{...mine,method:'POST',payload})).body.result.审批单号;
-  assert.equal((await call('actions/oa_start_workflow',{...mine,method:'POST',payload})).body.result.审批单号,id);
-  const workflowPath = 'workflows/'+encodeURIComponent(id);
-  await call(workflowPath+'/history?download=1',{...outside,status:404});
-  await call(workflowPath+'/decision',{...mine,method:'POST',status:403,payload:{decision:'approved'}});
-  const pending = (await call('workbench/employee',delegateSession)).body.approvals[0];
-  assert.equal(pending.approveAsSelf,false);
-  assert.deepEqual(pending.approvalDelegations,[grant.id]);
-  await call(workflowPath+'/decision',{...delegateSession,method:'POST',payload:{decision:'rejected',delegationId:grant.id,opinion:'请补日期'}});
-  await call(workflowPath+'/resubmit',{...mine,method:'POST',payload:{content:'已补齐日期'}});
-  await call('signing/delegations/'+grant.id,{...signed,method:'DELETE'});
-  assert.equal((await call('workbench/employee',delegateSession)).body.approvals.length,0);
-  await call(workflowPath+'/decision',{...signed,method:'POST',payload:{decision:'approved'}});
-  assert.equal((await call(workflowPath+'/history?download=1',mine)).body.workflow.status,'approved');
-
-  await call('signing/accounts/'+employee.id+'/workshop',{...signed,method:'PUT',payload:{workshop:'二车间'}});
-  assert.equal((await call('workbench/employee',mine)).body.warnings.length,0);
-  assert.equal((await call('workbench/employee',mine)).body.assigned.length,1);
-});
-
-test('employee intake writes actual records and protects attachments and tokens', async(t)=>{
-  const root = fs.mkdtempSync(path.join(os.tmpdir(),'qip-employee-intake-'));
-  const {call,base,stop} = await serve(t,root,'workbench');
-  t.after(async()=>{await stop();fs.rmSync(root,{recursive:true,force:true});});
-  const {csvWrite,xlsxWrite} = require('../src/lib/office');
-  const members = [];
-  for (const name of ['质保主管','冲压员工','另一车间']) members.push((await call('members',{method:'POST',payload:{name}})).body.row);
-  const [manager,worker,other] = members;
-  const password = 'employee-intake-test-password';
-  const setAccount = async(username,memberId,workshop) => {
-    const {body} = await call('signing/accounts',{cookie:admin,method:'POST',status:201,payload:{username,password,memberId,workshop,role:'worker'}});
-    return body.row;
-  };
-  const admin = (await call('signing/setup',{method:'POST',status:201,payload:{username:'supervisor',password,memberId:manager.id}})).cookie;
-  const workerAccount = await setAccount('worker',worker.id,'一车间');
-  await setAccount('other',other.id,'二车间');
-  const mine = (await call('signing/login',{method:'POST',payload:{username:'worker',password}})).cookie;
-  const outside = (await call('signing/login',{method:'POST',payload:{username:'other',password}})).cookie;
-  const addChar = (id,workshop) => call('spc/chars',{cookie:admin,method:'POST',payload:{id,name:id,workshop},status:200});
-  await addChar('CT-I-01','一车间');
-  await addChar('CT-I-02','二车间');
-  const controls = (await call('workbench/data',{cookie:mine})).body;
-  assert.deepEqual(controls.features.map(row=>row.id),['CT-I-01']);
-  const template = (await call('workbench/template?target=issues',{cookie:mine,binary:true})).body;
-  assert.match(template.toString(),/问题描述/);
-  const checkImport = async(target,filename,bytes)=>{
-    const fields = {filename,target,base64:bytes.toString('base64')};
-    const preview = (await call('import',{cookie:mine,method:'POST',payload:fields})).body;
-    const commit = async(extra={},status=200)=> (await call('import',{cookie:mine,method:'POST',status,
-      payload:{...fields,commit:true,previewId:preview.previewId,...extra}})).body;
-    return {preview,commit};
-  };
-  const issues = await checkImport('issues','本班问题.csv',csvWrite([
-    ['问题描述','详细描述','车间','等级','责任人','状态','事项编号'],
-    ['本班内径超差','复测值确认','一车间','B','无关人员','已关闭','EV-123'],
-    ['外车间问题','','二车间','A','','','EV-127'],
-  ]));
-  assert.equal(issues.preview.accepted,1);
-  assert.equal(issues.preview.rejected,1);
-  await issues.commit({},422);
-  const saved = await issues.commit({allowPartial:true});
-  assert.equal(saved.imported,1);
-  const report = (await call('workbench/employee',{cookie:mine})).body.submitted[0];
-  assert.equal(report.assigned,false);
-  assert.equal(report.status,'整改中');
-  assert.equal(report.owner,'待指派');
-  assert.equal((await call('workbench/employee',{cookie:outside})).body.submitted.length,0);
-  assert.equal((await call('workbench/files/'+saved.document.id,{cookie:mine,binary:true})).body.includes('EV-123'),true);
-  await call('workbench/files/'+saved.document.id,{cookie:outside,status:404});
-  const measurement = await checkImport('measurements','扭矩记录.xlsx',xlsxWrite([{name:'白班',rows:[
-    ['特性编号','测量时间','测量值'],['CT-I-01','2026-11-29 08:30',12.3],['CT-I-02','2026-11-29 08:31',16.3],
-  ]}]));
-  assert.equal(measurement.preview.accepted,1);
-  assert.equal(measurement.preview.pending,1);
-  assert.deepEqual(measurement.preview.chars.map(row=>row.id),['CT-I-01']);
-  assert.equal((await measurement.commit({allowPartial:true})).imported,1);
-
-  const receipt = (await call('workbench/files?'+new URLSearchParams({name:'检验记录.txt',issueId:report.id}),{
-    cookie:mine,method:'POST',status:201,payload:Buffer.from('补测证据：轴套内径复检标记 EVC-23，已留样。'),
-  })).body;
-  const receiptPath = 'workbench/files/'+receipt.id;
-  assert.match((await call(receiptPath,{cookie:mine,binary:true})).body.toString(),/EVC-23/);
-  await call(receiptPath,{cookie:outside,status:404});
-  await call('workbench/files?'+new URLSearchParams({name:'错误绑定.txt',issueId:report.id}),{
-    cookie:outside,method:'POST',status:404,payload:Buffer.from('another report'),
-  });
-  assert.equal((await call('workbench/attachments?'+new URLSearchParams({issueId:report.id}),{cookie:mine})).body.files[0].id,receipt.id);
-  assert((await call('issues/'+encodeURIComponent(report.id),{cookie:admin})).body.row.sourceFiles.some(row=>row.id===receipt.id));
-  assert((await call('enterprise-kb',{cookie:admin})).body.files.some(row=>row.id===receipt.id));
-  const ai = await fetch(base+'chat/stream',{method:'POST',headers:{cookie:mine,'Content-Type':'application/json'},
-    body:JSON.stringify({mode:'xiaozhi',text:'请读取这条事项的证据附件',issueId:report.id,saveHistory:false})});
-  assert.match(await ai.text(),/EVC-23/);
-
-  const token = (await call('workbench/intake-token',{cookie:mine,method:'POST',status:201})).body.token;
-  assert(!(await call('workbench/data',{cookie:mine})).body.token.token);
-  const transport = {headers:{authorization:'Bearer '+token}};
-  const payload={target:'defects',rows:[{type:'试验缺陷',workshop:'一车间',batch:'B-101',severity:'B',ts:'2026-11-29 07:00'}]};
-  await call('intake/records',{method:'POST',payload,status:401});
-  assert.equal((await call('intake/records',{...transport,method:'POST',payload:{...payload,preview:true}})).body.accepted,1);
-  assert.equal((await call('intake/records',{...transport,method:'POST',payload})).body.imported,1);
-  assert.equal((await call('intake/records',{...transport,method:'POST',payload})).body.imported,0);
-  await call('intake/records',{...transport,method:'POST',status:422,payload:{...payload,rows:[{...payload.rows[0],workshop:'二车间'}]}});
-  await call('issues',{...transport,status:401});
-  assert((await call('workbench/data',{cookie:mine})).body.batches.some(row=>row.sourceMode==='api' && row.target==='defects'));
-  assert.equal((await call('health',{cookie:admin})).body.counts.defects,1);
-  await call('signing/accounts/'+workerAccount.id+'/workshop',{cookie:admin,method:'PUT',payload:{workshop:'二车间'}});
-  await call('intake/records',{...transport,method:'POST',payload,status:403});
-  await call('workbench/intake-token',{cookie:mine,method:'DELETE'});
-  await call('intake/records',{...transport,method:'POST',payload,status:401});
-});
-
-test('quoted report and photos go from employee intake through verified supervisor close', {timeout:30000}, async(t)=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'qip-closed-loop-'));
-  const {call,base,stop}=await serve(t,root,'lifecycle');
-  let restarted;
-  t.after(async()=>{await stop();await restarted?.stop();fs.rmSync(root,{recursive:true,force:true});});
-  const [manager,worker,outsider]=await Promise.all(['质保主管','进料检验员工','二车间员工']
-    .map(async(name)=>(await call('members',{method:'POST',payload:{name}})).body.row));
-  const password='isolated-quality-verify';
-  const admin=(await call('signing/setup',{method:'POST',status:201,payload:{memberId:manager.id,username:'manager',password}})).cookie;
-  for (const [username,person,workshop] of [['worker',worker,'一车间'],['other',outsider,'二车间']]) {
-    await call('signing/accounts',{cookie:admin,method:'POST',status:201,payload:{role:'worker',memberId:person.id,username,workshop,password}});
-  }
-  const session=async(username)=>(await call('signing/login',{method:'POST',payload:{username,password}})).cookie;
-  const mine=await session('worker'),other=await session('other');
-  const upload=async(cookie,name,value,issueId)=> (await call('workbench/files?'+new URLSearchParams({name,...(issueId?{issueId}:{})}),{
-    method:'POST',cookie,status:201,payload:Buffer.isBuffer(value)?value:Buffer.from(value),
-  })).body;
-  const source=await upload(mine,'进料检验报告.txt','一车间 进料检验 产品甲 批次 LIFE-279。2026-11-29 轴套内径超差，已隔离 12 件。');
-  const pic1=await upload(mine,'缺陷正面.png',Buffer.from('photo1'));
-  const pic2=await upload(mine,'缺陷背面.jpg',Buffer.from('photo2'));
-  const payload={documentIds:[source.id,pic1.id,pic2.id]};
-  await call('workbench/submissions',{cookie:other,method:'POST',status:404,payload});
-  const packet=(await call('workbench/submissions',{cookie:mine,method:'POST',status:201,payload})).body.row;
-  const readPacket=async()=> (await call('workbench/submissions',{cookie:mine})).body.rows.find(row=>row.id===packet.id);
-  let processed;
-  for (let i=0;i<70;i++) {
-    processed=await readPacket();
-    if (processed.state!=='queued') break;
-    await new Promise(resolve=>setTimeout(resolve,100));
-  }
-  assert.equal(processed.state,'done');
-  assert.equal(processed.results[0].state,'created');
-  const id=processed.results[0].issueId;
-  const issue='issues/'+encodeURIComponent(id), review='workbench/cases/'+encodeURIComponent(id);
-  assert.equal((await call('workbench/submissions',{cookie:mine,method:'POST',status:201,payload})).body.row.id,packet.id);
-  assert.equal((await call('workbench/supervision',{cookie:admin})).body.queue[0].id,id);
-  assert.deepEqual(new Set((await call(issue,{cookie:admin})).body.row.sourceFiles.map(file=>file.id)),new Set(payload.documentIds));
-  await call('workbench/files/'+pic1.id,{cookie:other,status:404});
-  await call(issue,{cookie:admin,method:'PUT',status:409,payload:{status:'已关闭'}});
-  await call(issue,{cookie:admin,method:'PUT',payload:{ownerMemberId:worker.id,dueAt:'2026-11-30'}});
-  await call(issue,{cookie:mine,method:'PUT',payload:{verifyResult:'抽复测 12 件，全部合格',containment:'先隔离本批次',note:'复测已完成'}});
-  const request=async()=> (await call(review+'/request-review',{cookie:mine,method:'POST',
-    payload:{note:'确认异常范围并复测',requestId:randomUUID()}})).body.row.review;
-  const first=await request();
-  assert.equal(first.evidence.length,3);
-  await call(issue,{cookie:mine,method:'PUT',status:403,payload:{verifyResult:'不能覆盖提交时证据'}});
-  await call(review+'/decision',{cookie:mine,method:'POST',status:403,payload:{decision:'accepted',reviewId:first.id}});
-  await call(review+'/decision',{cookie:admin,method:'POST',payload:{decision:'returned',reviewId:first.id,opinion:'缺复检的记录编号'}});
-  const receipt=await upload(mine,'复测编号.txt','复检记录数值 12.003，记录编号 RR-2026',id);
-  const second=await request();
-  assert.notEqual(second.id,first.id);
-  assert(second.evidence.some(file=>file.id===receipt.id));
-  await call(review+'/decision',{cookie:admin,method:'POST',status:409,payload:{decision:'accepted',reviewId:first.id,opinion:'旧表单'}});
-  await call(review+'/decision',{cookie:admin,method:'POST',payload:{decision:'accepted',reviewId:second.id,opinion:'证据核对无误'}});
-  const closed=(await call(issue,{cookie:mine})).body.row;
-  assert.equal(closed.status,'已关闭');
-  assert.equal(closed.review.decidedBy.memberId,manager.id);
-  assert.equal(closed.reviewHistory[0].opinion,'缺复检的记录编号');
-  assert.deepEqual(closed.history.filter(row=>row.signature).map(row=>[row.action,row.signature.memberId]),
-    [['提交验收',worker.id],['退回整改',manager.id],['提交验收',worker.id],['验收结案',manager.id]]);
-  const answer=await fetch(base+'chat/stream',{method:'POST',headers:{cookie:mine,'Content-Type':'application/json'},
-    body:JSON.stringify({mode:'xiaozhi',text:'从发现到关闭的经过，打开来源',issueId:id,saveHistory:false})});
-  const reply=await answer.text();
-  assert.match(reply,/证据核对无误/);
-  assert.match(reply,/workbench\/files\//);
-  const pending=(await call('workbench/submissions',{cookie:mine,method:'POST',status:201,payload:{documentIds:[pic1.id],note:'照片归属人工复核'}})).body.row;
-  assert.equal(pending.state,'review');
-  const backlog=(await call('workbench/intake-review',{cookie:admin})).body.rows.find(row=>row.id===pending.id);
-  await call('workbench/submissions/'+pending.id+'/resolve',{cookie:admin,method:'POST',
-    payload:{itemId:backlog.items[0].id,action:'dismiss',opinion:'现场已核对，照片已关联原异常'}});
-  assert.equal((await call('workbench/submissions',{cookie:mine})).body.rows.find(row=>row.id===pending.id).state,'done');
-  await stop();
-  restarted=await serve(t,root,'lifecycle');
-  const again=(await restarted.call('signing/login',{method:'POST',payload:{username:'manager',password}})).cookie;
-  assert.equal((await restarted.call(issue,{cookie:again})).body.row.review.decidedBy.memberId,manager.id);
-});
-
-test('employee sees effective instructions for their workshop, product and operation', async(t)=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'qip-effective-staff-docs-'));
-  const {call,stop}=await serve(t,root);
-  t.after(async()=>{await stop();fs.rmSync(root,{recursive:true,force:true});});
-  const manager=(await call('members',{method:'POST',payload:{name:'文件管理员'}})).body.row;
-  const worker=(await call('members',{method:'POST',payload:{name:'车间质检员'}})).body.row;
-  const password='isolated-quality-docs';
-  const admin=(await call('signing/setup',{method:'POST',status:201,payload:{memberId:manager.id,username:'manager',password}})).cookie;
-  const {body:{row:account}}=await call('signing/accounts',{cookie:admin,method:'POST',status:201,
-    payload:{username:'worker',memberId:worker.id,password,role:'worker',workshop:'一车间'}});
-  const mine=(await call('signing/login',{method:'POST',payload:{username:'worker',password}})).cookie;
-  await call('signing/accounts/'+account.id+'/workshop',{cookie:admin,method:'PUT',payload:{workshop:'一车间',product:'产品甲',process:'进料检验'}});
-  const newFile=async(name,number,revision,scope,settings={})=>{
-    const id=(await call('enterprise-kb/files?'+new URLSearchParams({folderId:'work-instructions',name}),{
-      cookie:admin,method:'POST',status:201,payload:Buffer.from(name+' 检验要求正文'),
-    })).body.document.id;
-    await call('workbench/documents/'+id+'/scope',{cookie:admin,method:'PUT',payload:{workshops:[scope]},status:422});
-    await call('enterprise-kb/files/'+id+'/version',{cookie:admin,method:'PUT',payload:{documentNumber:number,revision,effectiveFrom:'2025-10-01',
-      revisionState:'released',product:'产品甲',process:'进料检验',...settings}});
-    await call('workbench/documents/'+id+'/scope',{cookie:admin,method:'PUT',payload:{workshops:[scope]}});
-    return id;
-  };
-  const v1=await newFile('适用说明 A.txt','WI-MINE','A','一车间');
-  const v2=await newFile('适用说明 B.txt','WI-MINE','B','一车间',{effectiveFrom:'2025-11-01',supersedes:v1});
-  const differentWorkshop=await newFile('二车间说明.txt','WI-TWO','A','二车间');
-  const differentProduct=await newFile('产品乙说明.txt','WI-BP','A','一车间',{product:'产品乙'});
-  const differentProcess=await newFile('返工说明.txt','WI-WP','A','一车间',{process:'返工'});
-  assert.deepEqual((await call('workbench/documents',{cookie:mine})).body.rows.map(r=>r.id),[v2]);
-  assert.match((await call('workbench/documents/'+v2,{cookie:mine,binary:true})).body.toString(),/适用说明 B/);
-  for(const id of [v1,differentWorkshop,differentProduct,differentProcess]){
-    await call('workbench/documents/'+id,{cookie:mine,status:404});
-  }
-  await call('workbench/documents/'+v2+'/scope',{cookie:mine,method:'PUT',status:403,payload:{workshops:['二车间']}});
-});
-
-test('three workbenches fetch a central knowledge library with distinct server grants', {timeout:30000}, async(t)=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'qip-central-library-'));
-  const instances=[];
-  t.after(async()=>{await Promise.all(instances.map(node=>node.stop()));fs.rmSync(root,{recursive:true,force:true});});
-  const client=async(name,mock)=>{const app=await serve(t,path.join(root,name),mock);instances.push(app);return app;};
-  const [a,b,c]=await Promise.all([client('manager'),client('server','lifecycle'),client('employee','workbench')]);
-  const endpoint=b.base.replace(/\/api\/$/,'/');
-  const probe=endpoint=>a.call('remote-kb/probe',{method:'POST',payload:{endpoint}});
-  const missing=await a.call('remote-kb/probe',{method:'POST',payload:{endpoint:'https://quality.example'},status:400});
-  assert.match(missing.body.error,/示例域名/);
-  const supplied=(await probe(endpoint+'#remoteKnowledge')).body;
-  assert.deepEqual({endpoint:supplied.endpoint,acceptingKeys:supplied.acceptingKeys},{endpoint:endpoint.slice(0,-1),acceptingKeys:false});
-  assert.deepEqual((await b.call('kb-federation/v1/health')).body,{ok:true,protocol:1,service:'qip-remote-knowledge',acceptingKeys:false});
-  assert.equal((await a.call('remote-kb/status')).body.connection,null);
-  const password='isolated-remote-library';
-  const setup=async(app,name)=>{
-    const member=(await app.call('members',{method:'POST',payload:{name}})).body.row;
-    return (await app.call('signing/setup',{method:'POST',status:201,payload:{memberId:member.id,username:'manager',password}})).cookie;
-  };
-  const staff=async(app,cookie,name)=>{
-    const member=(await app.call('members',{cookie,method:'POST',payload:{name}})).body.row;
-    return (await app.call('signing/accounts',{cookie,method:'POST',status:201,
-      payload:{memberId:member.id,username:'worker',password,role:'worker',workshop:'一车间'}})).body.row;
-  };
-  const cookie=await setup(b,'资料主管');
-  const account=await staff(b,cookie,'现场检验员');
-  await b.call('signing/accounts/'+account.id+'/workshop',{cookie,method:'PUT',
-    payload:{workshop:'一车间',product:'产品甲',process:'进料检验'}});
-  const manager=(await b.call('kb-federation/keys',{cookie})).body.accounts.find(row=>row.role==='manager');
-  const create=async({name,number,revision='A',workshop='一车间',product='产品甲',process='进料检验',date='2025-10-01',supersedes,state='released',units})=>{
-    const bytes=Buffer.from('进货检验规程：抽样鉴别码 '+name+'，每批抽样  '+units+'  件。');
-    const {body:{document:{id}}}=await b.call('enterprise-kb/files?'+new URLSearchParams({folderId:'work-instructions',name:name+'.txt'}),{
-      cookie,method:'POST',status:201,payload:bytes});
-    await b.call('enterprise-kb/files/'+id+'/version',{cookie,method:'PUT',payload:{
-      documentNumber:number,revision,effectiveFrom:date,revisionState:state,product,process,supersedes}});
-    if (state==='released') await b.call('workbench/documents/'+id+'/scope',{cookie,method:'PUT',payload:{workshops:[workshop]}});
-    return {id,bytes};
-  };
-  const old=await create({name:'PREV-317',number:'WI-FED',units:3});
-  const current=await create({name:'LIVE-512',number:'WI-FED',revision:'B',date:'2025-11-01',supersedes:old.id,units:5});
-  const other=await create({name:'OTHER-649',number:'WI-P2',workshop:'二车间',units:17});
-  const otherProduct=await create({name:'PRODUCT-823',number:'WI-PROD',product:'产品乙',units:19});
-  const otherProcess=await create({name:'PROCESS-227',number:'WI-PROC',process:'返工',units:23});
-  const future=await create({name:'FUTURE-530',number:'WI-FED',revision:'C',date:'2099-01-01',supersedes:current.id,units:29});
-  const draft=await create({name:'DRAFT-996',number:'WI-DRAFT',state:'draft',units:31});
-
-  const centralStaff=(await b.call('signing/login',{method:'POST',payload:{username:'worker',password}})).cookie;
-  const submission=(await b.call('workbench/files?'+new URLSearchParams({name:'进料异常报告.txt'}),{
-    cookie:centralStaff,method:'POST',status:201,payload:Buffer.from('一车间 进料检验 产品甲 批次 LIFE-279。2026-11-29 轴套内径超差，已隔离 12 件。'),
-  })).body;
-  const packetOptions={cookie:centralStaff,method:'POST',status:201,payload:{documentIds:[submission.id]}};
-  const packet=(await b.call('workbench/submissions',packetOptions)).body.row;
-  let processed;
-  for (let i=0;i<65;i++) {
-    processed=(await b.call('workbench/submissions',{cookie:centralStaff})).body.rows.find(row=>row.id===packet.id);
-    if (!['queued','waiting_model'].includes(processed.state)) break;
-    await new Promise(resolve=>setTimeout(resolve,100));
-  }
-  assert.equal(processed.state,'done');
-  const centralIssue=encodeURIComponent(processed.results[0].issueId);
-  assert.equal((await b.call('issues/'+centralIssue,{cookie})).body.row.id,decodeURIComponent(centralIssue));
-  assert.equal((await b.call('workbench/submissions',packetOptions)).body.row.id,packet.id);
-  await a.call('issues/'+centralIssue,{status:404});
-  await c.call('issues/'+centralIssue,{status:404});
-
-  const issue=async(accountId,label)=> (await b.call('kb-federation/keys',{cookie,method:'POST',status:201,
-    payload:{accountId,label,days:1}})).body;
-  const admin=await issue(manager.id,'电脑 A'), employee=await issue(account.id,'电脑 C');
-  const ready=(await probe(endpoint+'api/kb-federation/v1/health')).body;
-  assert.equal(ready.acceptingKeys,true);
-  assert.match(ready.healthUrl,/\/kb-federation\/v1\/health$/);
-  const header={headers:{'X-QIP-Workbench':'employee'}};
-  const bearer={headers:{authorization:'Bearer '+employee.token}};
-  await b.call('kb-federation/v1/meta',{status:401});
-  await b.call('enterprise-kb',{...bearer,status:401});
-  await a.call('remote-kb/connection',{method:'POST',payload:{endpoint,token:admin.token}});
-  await c.call('remote-kb/connection',{...header,method:'POST',payload:{endpoint,token:admin.token},status:403});
-  await a.call('remote-kb/connection',{method:'POST',payload:{endpoint,token:employee.token},status:403});
-  const {body:{connection,total:connectedCount}}=await c.call('remote-kb/connection',{...header,method:'POST',payload:{endpoint:ready.healthUrl,token:employee.token}});
-  assert.equal(connectedCount,1);
-  assert.equal(connection.name,'现场检验员');
-  assert.equal(connection.workshop,'一车间');
-  assert.equal(connection.token,undefined);
-  assert.doesNotMatch(JSON.stringify((await b.call('kb-federation/keys',{cookie})).body),/qkb_|"hash"/);
-  const manageList=(await a.call('remote-kb/documents',{ })).body.rows.map(r=>r.id);
-  assert(manageList.includes(current.id) && manageList.includes(other.id));
-  assert(!manageList.includes(submission.id));
-  assert.equal((await a.call('remote-kb/search?q=LIFE-279')).body.rows.length,0);
-  for (const hidden of [old,future,draft]) assert(!manageList.includes(hidden.id));
-  const list=(await c.call('remote-kb/documents',header)).body;
-  assert.deepEqual(list.rows.map(r=>r.id),[current.id]);
-  assert.equal(list.rows[0].revision,'B');
-  assert.deepEqual((await c.call('remote-kb/search?q='+encodeURIComponent('进货检验规程'),header)).body.rows.map(row=>row.id),[current.id]);
-  assert.match((await c.call('remote-kb/search?q='+encodeURIComponent('进货检验规程'),header)).body.rows[0].excerpt,/LIVE-512/);
-  assert.deepEqual((await c.call(list.rows[0].url.split('/api/')[1],{binary:true})).body,current.bytes);
-  await c.call('remote-kb/documents/'+current.id+'?workbench=employee&connection=stale',{status:404});
-  for(const row of [old,other,otherProduct,otherProcess,future,draft]){
-    await b.call('kb-federation/v1/documents/'+row.id,{...bearer,status:404});
-  }
-  assert.deepEqual((await c.call('remote-kb/documents?product='+encodeURIComponent('产品乙'),header)).body.rows,[]);
-  await c.call('kb-federation/keys',{...header,status:403});
-  await c.call('remote-kb/endpoint',{...header,method:'PUT',status:403,payload:{endpoint}});
-
-  const chat=async(text)=>{
-    const response=await fetch(c.base+'chat/stream',{method:'POST',headers:{...header.headers,'content-type':'application/json'},
-      body:JSON.stringify({mode:'xiaozhi',text,saveHistory:false})});
-    assert.equal(response.status,200);
-    return (await response.text()).split('\n').filter(line=>line.startsWith('data: ')&&line!=='data: [DONE]').map(line=>JSON.parse(line.slice(6)));
-  };
-  const answer=await chat('按进货检验规程，每批抽样多少件？');
-  assert(answer.some(event=>event.type==='sources'&&event.sources.some(row=>row.kind==='远程知识库'&&row.url.includes(current.id))));
-  assert.match(answer.find(event=>event.type==='done').content,/LIVE-512/);
-  assert.doesNotMatch(JSON.stringify(answer),/PREV-317|OTHER-649|PRODUCT-823|PROCESS-227|FUTURE-530|DRAFT-996/);
-  const live=await chat('今天有哪些高风险或即将到期的事项？');
-  assert(!live.some(event=>event.type==='sources'&&event.sources.some(row=>row.kind==='远程知识库')));
-  await b.call('signing/accounts/'+account.id+'/workshop',{cookie,method:'PUT',payload:{workshop:'二车间',product:'产品甲',process:'进料检验'}});
-  assert.deepEqual((await c.call('remote-kb/documents',header)).body.rows.map(r=>r.id),[other.id]);
-  await c.call(list.rows[0].url.split('/api/')[1],{status:404});
-  await b.call('kb-federation/keys/'+employee.grant.id,{cookie,method:'DELETE'});
-  await c.call('remote-kb/documents',{...header,status:403});
-  await b.call('kb-federation/v1/meta',{...bearer,status:401});
-  const revoked=await chat('按进货检验规程，每批抽样多少件？');
-  assert(revoked.some(event=>event.type==='notice'));
-  assert.doesNotMatch(JSON.stringify(revoked),/LIVE-512|OTHER-649/);
-  assert((await a.call('remote-kb/documents')).body.rows.some(r=>r.id===current.id));
-
-  const signedC=await setup(c,'本机设置主管');
-  const localStaff=await staff(c,signedC,'本机员工');
-  const localLogin=(await c.call('signing/login',{method:'POST',payload:{username:'worker',password}})).cookie;
-  const replacement=await issue(account.id,'电脑 C 新密钥');
-  const connect={cookie:localLogin,method:'POST',payload:{endpoint:'http://127.0.0.1:1',token:replacement.token}};
-  await c.call('remote-kb/connection',{...connect,status:409});
-  await c.call('remote-kb/probe',{...connect,status:409});
-  await c.call('remote-kb/endpoint',{cookie:signedC,method:'PUT',payload:{endpoint}});
-  const approved=(await c.call('remote-kb/probe',connect)).body;
-  assert.equal(approved.endpoint,endpoint.slice(0,-1));
-  await c.call('remote-kb/connection',connect);
-  assert.deepEqual((await c.call('remote-kb/documents',{cookie:localLogin})).body.rows.map(r=>r.id),[other.id]);
-  await c.call('remote-kb/documents',{cookie:signedC,status:409});
-  assert(localStaff.id);
 });
 
 test('knowledge address discovery handles older servers and rejects unrelated web pages', async(t)=>{
@@ -946,63 +376,21 @@ test('SQLite and HTTP sources preview, checkpoint, resume and retain rejected ba
   await call('workbench/sources/'+httpSource.id+'/sync',{method:'POST'});
   await call('workbench/sources/'+httpSource.id+'/sync',{method:'POST'});
   assert.deepEqual(received,[[0,'Bearer '+httpKey],[0,'Bearer '+httpKey],[12,'Bearer '+httpKey]]);
-  const staff=(await call('workbench/data',{headers:{'X-QIP-Workbench':'employee'}})).body;
-  assert(staff.sources.find(row=>row.id===source.id));
-  assert(!JSON.stringify(staff).includes(filename));
-  await call('workbench/sources',{headers:{'X-QIP-Workbench':'employee'},status:403});
-});
-
-test('partial sheet imports retain repairable rows and close the receipt on retry', async(t)=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'qip-import-resume-'));
-  const {call,stop}=await serve(t,root);
-  t.after(async()=>{await stop();fs.rmSync(root,{recursive:true,force:true});});
-  const options={headers:{'X-QIP-Workbench':'employee'},method:'POST'};
-  const office=require('../src/lib/office');
-  const sheet=office.csvWrite([['问题描述','车间','事项编号'],['误装防护盖','一车间','RCPT-1'],['气密测试漏检','旧车间','RCPT-2']]);
-  const submit=async(bytes,receiptId,status=200)=>{
-    const payload={filename:'交班问题.csv',base64:bytes.toString('base64'),target:'issues',receiptId};
-    const {body:preview}=await call('import',{...options,payload,status});
-    if (status!==200) return preview;
-    return (await call('import',{...options,payload:{...payload,commit:true,allowPartial:true,previewId:preview.previewId}})).body;
-  };
-  const first=await submit(sheet);
-  assert.equal(first.imported,1);
-  const receipt=(await call('workbench/data',{headers:options.headers})).body.receipts[0];
-  assert.equal(receipt.failed,1);
-  assert.equal(receipt.status,'needs_fix');
-  const values=office.csvRead((await call('workbench/receipts/'+receipt.id,{headers:options.headers,binary:true})).body);
-  assert.equal(values.length,2);
-  assert.deepEqual(values[0],['回执行号','问题描述','车间','事项编号']);
-  assert.deepEqual(values[1],['3','气密测试漏检','旧车间','RCPT-2']);
-  await submit(sheet,receipt.id,422);
-  values[1][2]='一车间';
-  assert.equal((await submit(office.csvWrite(values),receipt.id)).imported,1);
-  const next=(await call('workbench/data',{headers:options.headers})).body.receipts.find(row=>row.id===receipt.id);
-  assert.equal(next.status,'resolved');
-  assert.equal((await call('health')).body.counts.issues,2);
+  await call('workbench/sources',{headers:{'X-Forwarded-For':'192.0.2.50'},status:403});
 });
 
 test('chat revisions replace the searchable version on confirmation and preserve historical originals across restart', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'qip-kb-revision-'));
   const office = require('../src/lib/office');
   let {call,base,stop} = await serve(t,dir,'revision');
-  const [manager,worker,other] = await Promise.all(['管理员','操作员','另一位主管'].map(async name=>
-    (await call('members',{method:'POST',payload:{name,role:'验收'}})).body.row));
-  const password = 'isolated-test-password';
-  let admin = (await call('signing/setup',{method:'POST',payload:{username:'manager',password,memberId:manager.id},status:201})).cookie;
-  for (const [username,member,role] of [['worker',worker,'worker'],['other',other,'manager']]) {
-    await call('signing/accounts',{method:'POST',cookie:admin,payload:{username,memberId:member.id,role,password},status:201});
-  }
-  const regular = (await call('signing/login',{method:'POST',payload:{username:'worker',password}})).cookie;
-  const outsider = (await call('signing/login',{method:'POST',payload:{username:'other',password}})).cookie;
   const name = '轴套来料抽样细则.docx';
   const original = office.docxWrite([{type:'p',text:'来料进厂后每批抽样 3 件。'},{type:'p',text:'保留检验签核记录。'}]);
   const upload = async (name, payload) => (await call('enterprise-kb/files?'+new URLSearchParams({folderId:'quality-manuals',name}),{
-    method:'POST',cookie:admin,payload,status:201,
+    method:'POST',payload,status:201,
   })).body.document;
   const file = await upload(name,original);
-  const send = async (text,cookie=admin,sessionId='xz-revision-test',extra={},status=200) => {
-    const response = await fetch(base+'chat/stream',{method:'POST',headers:{cookie,'Content-Type':'application/json'},
+  const send = async (text,headers={},sessionId='xz-revision-test',extra={},status=200) => {
+    const response = await fetch(base+'chat/stream',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
       body:JSON.stringify({mode:'xiaozhi',text,sessionId,...extra})});
     assert.equal(response.status,status);
     const lines = await response.text();
@@ -1011,44 +399,42 @@ test('chat revisions replace the searchable version on confirmation and preserve
   };
   const question = '请把《轴套来料抽样细则》的“每批抽样 3 件”改为“每批抽样 5 件”。';
   assert.equal(require('../src/lib/kb-revision').requested('帮我查一下《轴套来料抽样细则》最近的更新内容'),false);
-  assert.match((await send('请把《轴套来料抽样细则》C 版的抽样规则改成每批 5 件。',admin,'xz-absent')).at(-1).content,/指定的版次/);
-  await send(question,regular,'xz-unauthorized',{},403);
+  assert.match((await send('请把《轴套来料抽样细则》C 版的抽样规则改成每批 5 件。',{},'xz-absent')).at(-1).content,/指定的版次/);
+  await send(question,{'X-Forwarded-For':'192.0.2.50'},'xz-unauthorized',{},403);
   const preview = (await send(question)).find(event=>event.kind==='knowledgeRevision');
-  const stale = (await send(question.replace('5 件','9 件'),admin,'xz-stale')).find(event=>event.kind==='knowledgeRevision');
+  const stale = (await send(question.replace('5 件','9 件'),{},'xz-stale')).find(event=>event.kind==='knowledgeRevision');
   assert.equal(preview.state,'pending');
   assert.deepEqual(preview.changes.map(({from,to})=>[from,to]),[['每批抽样 3 件','每批抽样 5 件']]);
-  assert.equal((await call('enterprise-kb',{cookie:admin})).body.files.filter(row=>row.name===name).length,1);
-  await call('enterprise-kb/revisions/'+preview.id,{method:'POST',cookie:regular,payload:{approved:true},status:403});
-  await call('enterprise-kb/revisions/'+preview.id,{method:'POST',cookie:outsider,payload:{approved:true},status:404});
-  const decide = (id,approved=true) => call('enterprise-kb/revisions/'+id,{method:'POST',cookie:admin,payload:{approved}});
+  assert.equal((await call('enterprise-kb')).body.files.filter(row=>row.name===name).length,1);
+  await call('enterprise-kb/revisions/'+preview.id,{method:'POST',headers:{'X-Forwarded-For':'192.0.2.50'},payload:{approved:true},status:403});
+  const decide = (id,approved=true) => call('enterprise-kb/revisions/'+id,{method:'POST',payload:{approved}});
   await stop();
   ({call,base,stop} = await serve(t,dir,'revision'));
-  admin = (await call('signing/login',{method:'POST',payload:{username:'manager',password}})).cookie;
-  const history = async () => (await call('chats/xz-revision-test?mode=xiaozhi',{cookie:admin})).body.row.messages.at(-1).pending[0];
+  const history = async () => (await call('chats/xz-revision-test?mode=xiaozhi')).body.row.messages.at(-1).pending[0];
   assert.equal((await history()).state,'pending');
   const result = await Promise.all([decide(preview.id),decide(preview.id)]);
   const updatedId = result[0].body.preview.documentId;
   assert.equal(result[1].body.preview.documentId,updatedId);
   assert.equal((await history()).state,'updated');
-  await call('enterprise-kb/revisions/'+stale.id,{method:'POST',cookie:admin,payload:{approved:true},status:409});
-  const files = async () => (await call('enterprise-kb',{cookie:admin})).body.files;
+  await call('enterprise-kb/revisions/'+stale.id,{method:'POST',payload:{approved:true},status:409});
+  const files = async () => (await call('enterprise-kb')).body.files;
   assert.equal((await files()).filter(row=>row.name===name).length,2);
   const metadata = (await files()).find(row=>row.id===updatedId);
   assert.equal(metadata.revisionState,'released');
   assert.equal(metadata.revision,'R1');
   assert.equal(metadata.supersedes,file.id);
   assert.equal(metadata.effective,1);
-  const download = async id => (await call('enterprise-kb/files/'+id,{cookie:admin,binary:true})).body;
+  const download = async id => (await call('enterprise-kb/files/'+id,{binary:true})).body;
   assert((await download(file.id)).equals(original));
   const revision = office.zipRead(await download(updatedId));
   const xml = revision['word/document.xml'].toString();
   assert.match(xml,/每批抽样 5 件/);
   assert.match(xml,/保留检验签核记录/);
   assert(!revision['word/styles.xml'] || revision['word/styles.xml'].equals(office.zipRead(original)['word/styles.xml']));
-  await call('enterprise-kb/files/'+file.id,{method:'DELETE',cookie:admin,status:409});
+  await call('enterprise-kb/files/'+file.id,{method:'DELETE',status:409});
   assert.equal((await files()).find(row=>row.id===file.id).effective,0);
   const undoQuery = '请把《轴套来料抽样细则》的“每批抽样 5 件”改为“每批抽样 3 件”。';
-  const undo = (await send(undoQuery,admin,'xz-undo')).find(event=>event.kind==='knowledgeRevision');
+  const undo = (await send(undoQuery,{},'xz-undo')).find(event=>event.kind==='knowledgeRevision');
   const undoneId = (await decide(undo.id)).body.preview.documentId;
   const versions = await files();
   assert.equal(versions.find(row=>row.id===undoneId).effectiveFrom,metadata.effectiveFrom);
@@ -1056,7 +442,7 @@ test('chat revisions replace the searchable version on confirmation and preserve
   assert.equal(versions.find(row=>row.id===updatedId).effective,0);
   assert.equal(versions.find(row=>row.id===undoneId).effective,1);
   assert.match(office.zipRead(await download(undoneId))['word/document.xml'].toString(),/每批抽样 3 件/);
-  const survey = (await call('qms/survey/sources',{cookie:admin})).body;
+  const survey = (await call('qms/survey/sources')).body;
   assert.deepEqual(survey.sources.filter(row=>row.name===name).map(row=>row.id),[undoneId]);
   const library = require('../src/lib/company-library').open(dir);
   try {
@@ -1064,26 +450,26 @@ test('chat revisions replace the searchable version on confirmation and preserve
   } finally { library.close(); }
 
   const calc = await upload('抽样参数.xlsx',office.xlsxWrite([{name:'首件',rows:[['下限','备注'],[14,'扭矩']]}]));
-  const excelPreview = (await send('请把《抽样参数.xlsx》的首件工作表 A2 单元格下限改成 18。',admin,'xz-excel',
+  const excelPreview = (await send('请把《抽样参数.xlsx》的首件工作表 A2 单元格下限改成 18。',{},'xz-excel',
     {revisionFileId:calc.id})).find(event=>event.kind==='knowledgeRevision');
   assert.equal(excelPreview.changes[0].where,'首件!A2');
-  const cancel = (await send('请修改《抽样参数.xlsx》的 A2 单元格为 18。',admin,'xz-cancel',
+  const cancel = (await send('请修改《抽样参数.xlsx》的 A2 单元格为 18。',{},'xz-cancel',
     {revisionFileId:calc.id})).find(event=>event.kind==='knowledgeRevision');
   const excel = (await decide(excelPreview.id)).body.preview.documentId;
   assert.match(office.zipRead(await download(excel))['xl/worksheets/sheet1.xml'].toString(),/<c r="A2"[^>]*><v>18<\/v><\/c>/);
   assert.deepEqual((await files()).filter(row=>row.effective && [undoneId,excel].includes(row.id)).map(row=>row.id).sort(),[undoneId,excel].sort());
   assert.equal((await decide(cancel.id,false)).body.preview.state,'rejected');
-  await call('enterprise-kb/revisions/'+cancel.id,{method:'POST',cookie:admin,payload:{approved:true},status:409});
+  await call('enterprise-kb/revisions/'+cancel.id,{method:'POST',payload:{approved:true},status:409});
 
   const governed = await upload('转轴出厂规程.docx',office.docxWrite([{type:'p',text:'每批检验 2 件。'}]));
   const upcoming = await upload('转轴出厂规程B.docx',office.docxWrite([{type:'p',text:'每批检验 8 件。'}]));
   const publish = (id,revision,effectiveFrom,supersedes='') => call('enterprise-kb/files/'+id+'/version',{
-    method:'PUT',cookie:admin,payload:{documentNumber:'QC-020',revision,effectiveFrom,supersedes,revisionState:'released',product:'转轴',process:'出厂检验'},
+    method:'PUT',payload:{documentNumber:'QC-020',revision,effectiveFrom,supersedes,revisionState:'released',product:'转轴',process:'出厂检验'},
   });
   await publish(governed.id,'A',metadata.effectiveFrom);
   const tomorrow = new Date(Date.now()+86400000).toLocaleDateString('en-CA');
   await publish(upcoming.id,'B',tomorrow,governed.id);
-  const controlled = (await send('请把《转轴出厂规程.docx》的“每批检验 2 件”改为“每批检验 4 件”。',admin,'xz-controlled'))
+  const controlled = (await send('请把《转轴出厂规程.docx》的“每批检验 2 件”改为“每批检验 4 件”。',{},'xz-controlled'))
     .find(event=>event.kind==='knowledgeRevision');
   const controlledId = (await decide(controlled.id)).body.preview.documentId;
   const finalFiles = await files();
@@ -1484,107 +870,6 @@ test('generated manuals and procedures stay out of knowledge search and remain a
   db.close();
 });
 
-test('signed workflow history, active revisions, and complete cross-directory restore', {timeout:30000}, async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'qip-2013-'));
-  const source = path.join(dir,'source');
-  const {call} = await serve(t, source);
-  const sample = (await call('issues',{method:'POST',payload:{title:'独立抽样验收事项'}})).body.row;
-  for (const name of ['沈工','孟工','吴工','秦工']) await call('members',{method:'POST',payload:{name,dept:'质量部'}});
-  await call('sqm/supplier',{method:'POST',payload:{name:'独立验收供应商'}});
-  const remark = '独立验收 · 需重新抽样';
-  await call('issues/'+encodeURIComponent(sample.id),{method:'PUT',payload:{description:remark}});
-  const library = (await call('enterprise-kb')).body;
-  const folderId = library.folders.find((row) => row.id === 'quality-manuals').id;
-  const textA = '进料检验 抽样规定 轴套每批抽 3 件。';
-  const textB = '进料检验 抽样规定 轴套每批抽 5 件。';
-  const upload = async (name, text) => (await call('enterprise-kb/files?' + new URLSearchParams({folderId,name}), {
-    method:'POST',payload:Buffer.from(text),status:201,
-  })).body.document.id;
-  const a = await upload('WI-01-A.txt',textA), b = await upload('WI-01-B.txt',textB);
-  const kb = require('../src/lib/company-library');
-  const setup = (await call('signing')).body;
-  const [manager,worker,deputy,secondManager] = setup.members;
-  const password = 'isolated-test-password';
-  const managerCookie = (await call('signing/setup',{method:'POST',payload:{username:'manager',password,memberId:manager.id},status:201})).cookie;
-  await call('issues',{status:401});
-  for (const [member,username,role] of [[worker,'worker','worker'],[deputy,'deputy','worker'],[secondManager,'manager2','manager']]) {
-    await call('signing/accounts',{method:'POST',cookie:managerCookie,payload:{username,password,memberId:member.id,role},status:201});
-  }
-  await call('issues/'+encodeURIComponent(sample.id),{method:'PUT',cookie:managerCookie,payload:{ownerMemberId:deputy.id}});
-  const workerCookie = (await call('signing/login',{method:'POST',payload:{username:'worker',password}})).cookie;
-  const deputyLogin = await call('signing/login',{method:'POST',payload:{username:'deputy',password}});
-  const deputyCookie = deputyLogin.cookie;
-  const grant = (await call('signing/delegations',{method:'POST',cookie:workerCookie,status:201,payload:{
-    accountId:deputyLogin.body.actor.id,until:new Date(Date.now()+86400000).toISOString(),reason:'交班代提交',
-  }})).body.row;
-  const publish = (id, revision, effectiveFrom, supersedes='', revisionState='released') => call('enterprise-kb/files/'+id+'/version',{
-    method:'PUT',cookie:managerCookie,payload:{documentNumber:'WI-01',revision,effectiveFrom,supersedes,product:'轴套',process:'机加工',revisionState},
-  });
-  await publish(b,'B','2026-11-25',a,'draft');
-  await publish(a,'A','2026-11-24');
-  const inspectHits = (data) => {
-    const k = kb.open(data);
-    try { return [...new Set(k.search('进料检验 抽样规定','company',true,{product:'轴套'}).map((row) => row.id))]; }
-    finally { k.close(); }
-  };
-  assert.deepEqual(inspectHits(source),[a]);
-  const submit = await call('actions/oa_start_workflow',{method:'POST',cookie:deputyCookie,payload:{
-    requestId:randomUUID(),delegationId:grant.id,args:{title:'抽样更新审批',type:'临时措施审批',relatedId:sample.id,
-      content:'请复核受控资料',applicant:'伪造的提交人',approverIds:[manager.id]},
-  }});
-  assert.equal(submit.body.ok,true,JSON.stringify(submit.body));
-  const wf = 'workflows/'+encodeURIComponent(submit.body.result.审批单号);
-  await call(wf+'/decision',{method:'POST',cookie:workerCookie,payload:{decision:'approved',approver:manager.name},status:403});
-  await call(wf+'/decision',{method:'POST',cookie:managerCookie,payload:{decision:'rejected',opinion:'请补充复试记录'}});
-  const referenceWorkflow = await call('actions/oa_start_workflow',{method:'POST',cookie:managerCookie,payload:{
-    requestId:randomUUID(),args:{title:'留存受控文件引用',type:'临时措施审批',relatedId:sample.id,
-      content:'引用审核时使用的生效文件',approverIds:[secondManager.id],documentIds:[a]},
-  }});
-  assert.equal(referenceWorkflow.body.ok,true);
-  const ref = 'workflows/'+encodeURIComponent(referenceWorkflow.body.result.审批单号);
-  await publish(b,'B','2026-11-25',a);
-  assert.deepEqual(inspectHits(source),[b]);
-  await call(wf+'/resubmit',{method:'POST',cookie:workerCookie,payload:{content:'已补充复试记录'}});
-  await call(wf+'/decision',{method:'POST',cookie:managerCookie,payload:{decision:'approved',opinion:'同意'}});
-  const workflow = (await call(wf+'/history',{cookie:managerCookie})).body.workflow;
-  assert.deepEqual(workflow.history.map(({action,user}) => [action,user]),
-    [['提交',deputy.name],['退回',manager.name],['重新提交',worker.name],['批准',manager.name]]);
-  assert.equal(workflow.history[0].signature.actingFor.memberId,worker.id);
-  assert.equal((await call(ref+'/history',{cookie:managerCookie})).body.workflow.libraryRefs[0].id,a);
-  await call('enterprise-kb/files/'+a,{method:'DELETE',cookie:managerCookie,status:409});
-  await call('audit/retention',{method:'PUT',cookie:managerCookie,payload:{days:1}});
-  const suppliers = (await call('sqm/suppliers',{cookie:managerCookie})).body.rows;
-  const supplier = suppliers[0].id;
-  const spec = '供应商验收附件原件';
-  const supplierPath = 'sqm/library/'+encodeURIComponent(supplier)+'/files';
-  const attached = (await call(supplierPath+'?name=proof.txt',{method:'POST',cookie:managerCookie,payload:Buffer.from(spec)})).body.document;
-  const report = (await call('tools/report_generate',{method:'POST',cookie:managerCookie,payload:{type:'质量周报',title:'备份验收'}})).body;
-  assert.equal(report.ok,true);
-  const reports = (await call('reports',{cookie:managerCookie})).body.rows;
-  assert(reports[0]?.file);
-  const reportPath = 'reports/download/'+encodeURIComponent(reports[0].file);
-  const originalReport = (await call(reportPath,{cookie:managerCookie,binary:true})).body;
-  await call('backups',{method:'POST',cookie:workerCookie,status:403});
-  const archiveId = (await call('backups',{method:'POST',cookie:managerCookie,status:201})).body.id;
-  const archive = (await call('backups/'+archiveId,{cookie:managerCookie,binary:true})).body;
-
-  const destination = path.join(dir,'destination');
-  const {call: target} = await serve(t, destination);
-  await target('data/clear',{method:'POST',payload:{confirm:'清空业务数据'}});
-  assert.equal((await target('issues')).body.total,0);
-  const restoring = (await target('backups/restore/prepare',{method:'POST',payload:archive,status:201})).body;
-  assert.equal(restoring.documents,3);
-  await target('backups/restore/'+restoring.id,{method:'POST',payload:{confirm:'还原'}});
-  assert.equal((await target('issues/'+encodeURIComponent(sample.id))).body.row.description,remark);
-  assert.equal((await target('enterprise-kb/files/'+a,{binary:true})).body.toString(),textA);
-  assert.deepEqual(inspectHits(destination),[b]);
-  assert.equal((await target(wf+'/history')).body.workflow.history[0].signature.actingFor.name,worker.name);
-  assert.equal((await target(ref+'/history')).body.workflow.libraryRefs[0].id,a);
-  assert.equal((await target(supplierPath+'/'+attached.id,{binary:true})).body.toString(),spec);
-  assert.deepEqual((await target(reportPath,{binary:true})).body,originalReport);
-  assert.equal((await target('signing')).body.configured,false);
-});
-
 test('ordinary saves bypass measurements and roll back a failed commit', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'qip-inc-'));
   const store = await new Store().init(dir,{scale:'sme'});
@@ -1613,22 +898,18 @@ test('ordinary saves bypass measurements and roll back a failed commit', async (
   assert.equal(store.persist.load().auditArchive[0].user,'历史操作员');
 });
 
-test('first business upload keeps enrolled sample members and import previews match business deduplication', async (t) => {
+test('import previews after the first business upload match deduplication', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'qip-scenario-import-'));
   const {call,stop} = await serve(t,dir);
   await call('data/demo',{method:'POST'});
-  const {members:[member]} = (await call('signing')).body;
-  const password='isolated-test-password';
-  const {cookie} = await call('signing/setup',{method:'POST',status:201,payload:{username:'manager',memberId:member.id,password}});
   await call('enterprise-kb/files?'+new URLSearchParams({folderId:'quality-manuals',name:'现场规程.txt'}),
-    {method:'POST',cookie,status:201,payload:Buffer.from('正式现场规程')});
-  await call('bootstrap',{cookie});
-  await call('signing/login',{method:'POST',payload:{username:'manager',password}});
-  const ch=(await call('spcChars',{method:'POST',cookie,payload:{name:'检验宽度',unit:'mm',usl:12,lsl:8}})).body.row;
+    {method:'POST',status:201,payload:Buffer.from('正式现场规程')});
+  await call('bootstrap');
+  const ch=(await call('spcChars',{method:'POST',payload:{name:'检验宽度',unit:'mm',usl:12,lsl:8}})).body.row;
   const pre=async (target,text,options={})=>{
     const payload={filename:'验收.csv',target,base64:Buffer.from(text).toString('base64'),...options};
-    const preview=(await call('import',{method:'POST',cookie,payload})).body;
-    return {preview,apply:async()=>(await call('import',{method:'POST',cookie,payload:{...payload,commit:true,previewId:preview.previewId}})).body};
+    const preview=(await call('import',{method:'POST',payload})).body;
+    return {preview,apply:async()=>(await call('import',{method:'POST',payload:{...payload,commit:true,previewId:preview.previewId}})).body};
   };
   const csv='特性编号,测量时间,测量值,批次\n'+ch.id+',2026-11-15 09:00:00,10.01,B001\n'+ch.id+',2026-11-15 09:01:00,10.02,B001\n';
   assert.equal((await (await pre('measurements',csv)).apply()).imported,2);
@@ -1688,38 +969,6 @@ test('8D advances only after approval of current D5 and RDQ reopens changed reje
   assert.equal(next.stageIndex,1);
   assert.equal(next.gateHistory[0].opinion,'已核对交付物');
   await stop();
-  fs.rmSync(dir,{force:true,recursive:true});
-});
-
-test('signed conversation ownership and retained safety backups survive an independent restore',async t=>{
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qip-scenario-backup-'));
-  const {call,base,stop}=await serve(t,path.join(dir,'source'));
-  const member=(await call('members',{method:'POST',payload:{name:'质量主管',dept:'质量部'}})).body.row;
-  const payload={memberId:member.id,username:'manager',password:'isolated-test-password'};
-  const origin=await call('signing/setup',{method:'POST',status:201,payload});
-  const saved=await fetch(base+'chat/stream',{method:'POST',headers:{cookie:origin.cookie,'Content-Type':'application/json'},
-    body:JSON.stringify({mode:'xiaozhi',sessionId:'xz-private-restore',text:'归档验收私有会话'})});
-  await saved.text();
-  const id=(await call('backups',{method:'POST',cookie:origin.cookie,status:201})).body.id;
-  const bytes=(await call('backups/'+id,{cookie:origin.cookie,binary:true})).body;
-  const dest=await serve(t,path.join(dir,'target'));
-  const manual=(await dest.call('backups',{method:'POST',status:201})).body.id;
-  for (let i=0;i<6;i++) {
-    const draft=(await dest.call('backups/restore/prepare',{method:'POST',payload:bytes,status:201})).body;
-    await dest.call('backups/restore/'+draft.id,{method:'POST',payload:{confirm:'还原'}});
-  }
-  const list=(await dest.call('backups')).body.rows;
-  assert.equal(list.filter(row=>row.kind==='safety').length,5);
-  assert(list.some(row=>row.id===manual && row.kind==='manual'));
-  await dest.call('backups/'+manual,{method:'DELETE',payload:{confirm:'删除备份'}});
-  await dest.call('backups/'+manual,{status:404});
-  assert.equal((await dest.call('chats?mode=xiaozhi')).body.rows.length,0);
-  const actor=await dest.call('signing/setup',{method:'POST',status:201,payload});
-  assert.notEqual(actor.body.actor.id,origin.body.actor.id);
-  const threads=(await dest.call('chats?mode=xiaozhi',{cookie:actor.cookie})).body.rows;
-  assert.deepEqual(threads.map(row=>row.id),['xz-private-restore']);
-  await stop();
-  await dest.stop();
   fs.rmSync(dir,{force:true,recursive:true});
 });
 

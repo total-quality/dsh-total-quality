@@ -57,11 +57,17 @@
   /* ==================================================================
      1. 今天
      ================================================================== */
+  function approvalList(rows) {
+    return '<div class="wb-approval-list">' + rows.map((row) =>
+      '<div class="qip-business-event"><div><b>' + esc(row.title) + '</b><div class="tz-mini">' +
+      esc(row.id) + (row.urgent ? ' · 加急' : '') + ' · ' + esc(dt(row.createdAt)) + '</div></div>' +
+      act('查看审批', 'wfDetail', { id: row.id }, 'btn btn-sm') + '</div>').join('') + '</div>';
+  }
+
   Pages.today = {
     title: '今天',
     sub: '',
     async render() {
-      if (global.Workbench.employee()) return global.Workbench.renderToday();
       const asOf = new Date(Date.now()+1).toISOString();
       const [ov, morn, work] = (await Promise.allSettled([
         API.get('/qip-real-workbench/api/kpi/overview',{asOf}),
@@ -105,11 +111,11 @@
         ['已核定收益', P(K['已核定收益万元']) + ' 万', '', '待核定 ' + P(K['待核定收益万元']) + ' 万'],
       ];
 
-      const decideHtml = global.Workbench.approvalList(decide);
+      const decideHtml = approvalList(decide);
 
       return head('今天', '三句话说清今天最该管的事 · ' + todayStr(),
         act('＋ 报一件事', 'newIssue', {}, 'btn btn-primary') +
-        act('质量待处理','goto',{page:'supervision'},'btn') + act('和小质说', 'openXiaozhi', {}, 'btn')) +
+        act('和小质说', 'openXiaozhi', {}, 'btn')) +
 
         (work && issues.total === 0 && ov && !global.State.bootstrap?.counts?.measurements && !global.State.bootstrap?.counts?.projects
           ? UI.card('开始记录质量工作', '', '<p>上传企业资料、导入已有台账，或记录第一件质量事项。</p>' +
@@ -185,9 +191,7 @@
     title: '事项',
     sub: '',
     async render() {
-      const employee = global.Workbench.employee();
-      const view = employee ? global.Workbench.view() : '';
-      const r = await API.get('/qip-real-workbench/api/matters',{status:F.status,severity:F.sev,workshop:F.ws,keyword:F.q,page:F.page,view});
+      const r = await API.get('/qip-real-workbench/api/matters',{status:F.status,severity:F.sev,workshop:F.ws,keyword:F.q,page:F.page});
       const ws = ((global.State && global.State.bootstrap && global.State.bootstrap.naming) || {}).workshops || [];
 
       const pill = (on, label, args) =>
@@ -209,28 +213,27 @@
           stCell(i),
           esc(i.owner || '—'),
           esc(i.source || '—'),
-          ...(employee ? [] : [i.projectId ? '<b>' + esc(i.projectId) + '</b>' : '<span class="tz-mini">未立课题</span>']),
+          i.projectId ? '<b>' + esc(i.projectId) + '</b>' : '<span class="tz-mini">未立课题</span>',
           daysSince(i.createdAt) + ' 天',
         ],
         __act: 'issueDetail', __args: { id: i.id },
       }));
 
       const dirty = !!(F.status || F.sev || F.ws || F.q);
-      return head('事项', employee ? '跟进分派、上报和车间预警' : '一条问题从发现到关闭 · 默认按「最该先处理」排序，不按登记时间',
+      return head('事项', '一条问题从发现到关闭 · 默认按「最该先处理」排序，不按登记时间',
         act('＋ 报一件事', 'newIssue', {}, 'btn btn-primary') +
-        act('让小质过一遍', 'tdAsk', { q: employee ? '今天我有哪些待办或需要优先处理的预警？' : '把在办的问题过一遍，按可能拖成客诉的风险排序，并说明理由。' }, 'btn')) +
+        act('让小质过一遍', 'tdAsk', { q: '把在办的问题过一遍，按可能拖成客诉的风险排序，并说明理由。' }, 'btn')) +
         '<div class="tz-filters">' +
           '<div class="tz-pills">' + statusPills + '</div>' +
           '<div class="tz-pills">' + sevPills + '</div>' +
-          (employee ? '<div class="tz-pills">' + [['','全部可见'],['assigned','我负责的'],['submitted','我上报的'],['warning','车间预警']].map(([value,label]) => act(label,'employeeMatters',{view:value},'btn btn-sm'+(value===view?' btn-primary':''))).join('') + '</div>'
-            : '<div class="tz-pills">' + wsPills + '</div>') +
+          '<div class="tz-pills">' + wsPills + '</div>' +
           '<div class="tz-search"><input id="tzQ" placeholder="搜编号、现象、工位、责任人…" value="' + esc(F.q || '') + '">' +
           act('搜索', 'tdSearch', {}, 'btn btn-sm') + '</div>' +
         '</div>' +
         '<div class="tz-sum">共 <b>' + r.total + '</b> 条 · 未关闭 <b>' + r.open + '</b> 条 · A 级 <b>' +
-          r.high + '</b> 条' + (employee ? '' : ' · 已立课题 <b>' + r.linked + '</b> 条') +
+          r.high + '</b> 条 · 已立课题 <b>' + r.linked + '</b> 条' +
           (dirty ? pill(false, '清除筛选', { reset: 1 }) : '') + '</div>' +
-        card('事项清单', '', table(['编号', '问题', '等级', '状态', '车间 / 工位', '责任人', '来源', ...(employee ? [] : ['关联课题']), '已开'], rows,
+        card('事项清单', '', table(['编号', '问题', '等级', '状态', '车间 / 工位', '责任人', '来源', '关联课题', '已开'], rows,
           { empty: '这个条件下没有事项' })) +
         (r.pages > 1 ? '<div class="tz-sum" aria-label="分页">' +
           (r.page>1 ? act('上一页','tdFilter',{page:r.page-1},'btn btn-sm') : '') +

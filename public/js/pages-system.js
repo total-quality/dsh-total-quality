@@ -14,15 +14,6 @@
   Pages.approval = {
     title: '审批中心与待办', sub: 'OA 审批流 · 派工任务 · 人工确认拦截的动作',
     async render() {
-      if (global.Workbench.employee()) {
-        const { rows } = await API.get('/qip-real-workbench/api/workflows', { sort:'createdAt', limit:200 });
-        return '<div data-live-region="employee-approvals">'+card('审批与进度', '', table(['单号 / 标题','提交人','状态','提交时间',''], rows.map((w) => [
-          '<b>' + esc(w.title) + '</b><div class="tz-mini">' + esc(w.id) + '</div>', esc(w.applicant),
-          tag(w.status === 'pending' ? '待审批' : w.status === 'approved' ? '已批准' : w.status === 'rejected' ? '已退回' : w.status,
-            w.status === 'pending' ? 'orange' : w.status === 'approved' ? 'green' : 'gray'), esc(dt(w.createdAt)),
-          act('查看详情','wfDetail',{id:w.id},'btn btn-sm'),
-        ]), {empty:'暂无与您相关的审批单'}), act('＋ 发起临时措施审批','newWorkflow',{},'btn btn-primary'))+'</div>';
-      }
       const [wfRes, todoRes] = await Promise.all([API.get('/qip-real-workbench/api/workflows', { limit: 200 }), API.get('/qip-real-workbench/api/todos', { limit: 300 })]);
       const wfs = wfRes.rows || [];
       const todos = todoRes.rows || [];
@@ -69,15 +60,11 @@
   Pages.settings = {
     title: '系统设置', sub: '模型接入 · 插件总线 · 审计明细',
     async render() {
-      if (global.Workbench.employee()) {
-        return global.Workbench.settingsCard() + (global.Signing.state.configured ? global.Signing.cards() : global.Workbench.employeeLoginCard());
-      }
       const boot = global.State.bootstrap;
       const s = boot.settings || {};
       const llm = s.llm || {}, plugins = s.plugins || {}, org = s.org || {};
       const auditRes = await API.get('/qip-real-workbench/api/audit', { limit: 10 });
       return `
-      ${global.Workbench.settingsCard()}
       <div class="ai-strip">
         <div class="ai-ico">⚙️</div>
         <div class="ai-txt"><b>模型接入</b>由 DeepSeek Harness 管理。业务台账和资料保存在当前服务器。启用模型处理后，问题和匹配的业务片段可能发送给 Harness 配置的模型服务。</div>
@@ -112,7 +99,7 @@
           <b>如何接入真实系统？</b>把对应插件的模式切到「HTTP 直连」并填入接口地址与鉴权信息，平台即按统一协议调用真实系统；未配置时使用本地数据仓（可用「助手与工具 → 报表中心 → 数据导入」导入 Excel）。
           当前六大业务插件的核心接口：<code>getMeasureData / getControlChart / getRuleViolations / getCpk / getBOM / getBatch / getSupplier / startWorkflow / pushTodo / submitBenefit / getDefects</code>。</div>`)}
 
-      ${global.Signing.cards()}
+      ${global.BusinessControls.cards()}
 
       ${card('③ 审计明细', '最近 10 条 · 按时间倒序', UI.recentAudit(auditRes, 'settings-audit', true))}
 

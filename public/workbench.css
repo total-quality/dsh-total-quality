@@ -1,68 +1,7 @@
-
-.wb-badge[hidden] { display: none; }
-.wb-locked .nav, .wb-locked .nav-right, .wb-locked .topbar, .wb-locked .brand { pointer-events: none; }
-.wb-locked .nav, .wb-locked .nav-right, .wb-locked .topbar { display: none; }
-.wb-locked .brand { cursor: default; }
-#employeeNav { display: none; }
-body[data-workbench="employee"] #employeeNav { display: flex; }
-body[data-workbench="employee"] #nav,
-body[data-workbench="employee"] .wb-manager-only { display: none !important; }
-.wb-employee-only { display: none; }
-body[data-workbench="employee"] .wb-employee-only { display: inline-flex; }
-.wb-badge { margin-left: 5px; }
-.wb-employee-auth[hidden] { display:none!important; }
-#workbenchEmployeeLogin { white-space:nowrap; }
-.wb-company-login { width:min(100%,720px); margin:clamp(14px,6vh,54px) auto; }
-.wb-company-login p { line-height:1.65; }
-body[data-workbench="employee"] .nav-org { display:none; }
-.avatar.wb-named-identity {
-  display:inline-block;
-  width:auto;
-  max-width:clamp(70px,15vw,160px);
-  padding-inline:11px;
-  border-radius:9px;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-  font-size:12px;
-  background:#e8f0ff;
-  color:#173f89;
-}
-.wb-welcome { width: min(750px, 100%); margin: clamp(38px, 12vh, 140px) auto 28px; padding: 0 8px; }
-.wb-welcome-head { padding: 0 0 24px; }
-.wb-welcome h1 { margin: 0 0 8px; font-size: clamp(26px, 4vw, 38px); color: #10284b; }
-.wb-welcome p { margin: 0; color: #526783; font-size: 14px; }
-.wb-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.wb-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; text-align: left; font: inherit;
-  color: #3b526f; background: #fff; border: 1px solid #d5e0ee; border-radius: 15px; padding: 22px; cursor: pointer;
-  transition: border-color .16s, background .16s, box-shadow .16s; }
-.wb-choice:hover, .wb-choice:focus-visible { border-color: #6694df; background: #f6f9ff; box-shadow: 0 7px 22px #21498312; }
-.wb-choice:focus-visible { outline: 2px solid #3c71c4; outline-offset: 2px; }
-.wb-choice strong { font-size: 22px; color: #143464; }
-.wb-choice-sub { color: #526783; font-size: 12px; }
-.wb-choice-enter { margin-top: auto; padding-top: 11px; color: #1952ab; font-weight: 650; }
-.wb-today-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
-.wb-today-grid > .card { min-width: 0; }
-.wb-today-grid .tbl-wrap { overflow-x: auto; }
 .wb-approval-list { display: grid; gap: 8px; }
 .wb-history-note { white-space: pre-wrap; overflow-wrap: anywhere; }
 .wb-profile-context { color: #526783; }
-#wb-company-form { margin-block: 12px; align-items: end; }
-.wb-company-field { display: grid; gap: 5px; flex: 1 1 220px; min-width: 0; }
-.wb-company-field .inp { width: 100%; }
-@media (max-width: 1050px) { .wb-today-grid { grid-template-columns: 1fr; gap: 0; } }
-@media (max-width: 620px) { .wb-choices { grid-template-columns: 1fr; } .wb-choice { padding: 17px; } }
-.wb-intake-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
-.wb-intake-item { padding: 16px; border: 1px solid #d9e5f3; border-radius: 12px; background: #f6f9fd; }
-.wb-intake-item h3 { margin: 0 0 8px; color: #143464; }
-.wb-intake-item p, .wb-intake-example p { margin: 6px 0 12px; }
-.wb-intake-item details, .wb-intake-example details { margin: 10px 0; color: #526783; }
-.wb-intake-example code { overflow-wrap: anywhere; }
-.wb-intake-example pre { padding: 12px; border-radius: 8px; overflow: auto; background: #f4f7fc; }
-.wb-intake-example .inp { width: 100%; }
-@media (max-width: 960px) { .wb-intake-grid { grid-template-columns: 1fr; } }
 .wb-flow-summary { margin: 10px 0; padding: 12px 14px; background: #f5f9ff; border: 1px solid #d9e5f4; border-radius: 9px; }
 .wb-flow-summary h4, .wb-flow-summary p { margin: 0 0 8px; }
 .wb-flow-summary h4 { color: #174783; }
 .wb-flow-pre { overflow: auto; padding: 12px; background: #f1f6fb; border-radius: 8px; }
-@media (prefers-reduced-motion: reduce) { .wb-choice { transition: none; } }

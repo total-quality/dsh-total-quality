@@ -16,10 +16,6 @@
   const send = document.getElementById('xiaozhiSend');
   const voiceButton = document.getElementById('xiaozhiVoice');
   const voiceStatus = document.getElementById('xiaozhiVoiceStatus');
-  const photoButton = document.getElementById('xiaozhiPhotoButton');
-  const photoInput = document.getElementById('xiaozhiPhotoInput');
-  const reportButton = document.getElementById('xiaozhiReportButton');
-  const photoTray = document.getElementById('xiaozhiPhotoTray');
   const compact = matchMedia('(max-width: 760px)');
   const paneStyle = getComputedStyle(workspace);
   const minWidth = parseFloat(paneStyle.getPropertyValue('--xiaozhi-min'));
@@ -38,15 +34,11 @@
     ['找相似案例与专家经验', '请结合历史案例和专家资料，查找重复发生的质量异常通常怎样排查。'],
     ['起草 8D', '根据当前最紧急的一条质量问题，帮我起草 8D 的问题描述、围堵和待核实证据。'],
   ];
-  const employeePrompts = [
-    ['我今天该先处理什么', '今天我有哪些待办、车间预警或待审批？请按优先级给我。'],
-    ['跟进我上报的异常', '我上报的异常现在是什么进度？'],
-  ];
   let messages = [];
   let request;
   const makeSession = () => 'xz-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
   let session = makeSession();
-  const sessionKey = () => global.Workbench?.employee() ? 'qip-real-workbench:xiaozhi-session:employee:' + (global.Signing.state.actor?.id || 'local') : 'qip-real-workbench:xiaozhi-session';
+  const sessionKey = () => 'qip-real-workbench:xiaozhi-session';
   const chatsPath = '/qip-real-workbench/api/chats';
   const historyScope = { mode: 'xiaozhi' };
   const historyDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
@@ -147,10 +139,8 @@
     send.disabled = busy || historyView || voice.active() || !input.value.trim();
     voiceButton.disabled = busy || historyView;
     stop.hidden = !request;
-    reporting.updateControls(busy || historyView || voice.active());
   }
   function render() {
-    const employee = global.Workbench?.employee();
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
     const open = new Set(Array.from(log.querySelectorAll('details[open]'), (row) => row.dataset.message));
     log.innerHTML = messages.length ? messages.map((message, index) => {
@@ -166,9 +156,8 @@
       const pending = UI.chatConfirmations(message.pending, 'xzDecision', index);
       return '<article class="xiaozhi-message"><div class="xiaozhi-answer">' + answer + status + note + '</div>' + pending + sources + '</article>';
     }).join('') : '<div class="xiaozhi-welcome"><h3>想了解什么质量问题？</h3>' +
-      (employee ? '<p>可查询自己的事项，也可以添加照片后请小质上报异常。</p>' :
-        '<p>可查企业知识库、体系文件、专家资料、供应商资料和平台质量数据。</p>') + '</div>' +
-      '<div class="xiaozhi-prompts">' + (employee ? employeePrompts : prompts).map(([label, q]) => '<button type="button" data-act="tdAsk" data-args=\'' +
+      '<p>可查企业知识库、体系文件、专家资料、供应商资料和平台质量数据。</p></div>' +
+      '<div class="xiaozhi-prompts">' + prompts.map(([label, q]) => '<button type="button" data-act="tdAsk" data-args=\'' +
         esc(JSON.stringify({ q })) + '\'>' + esc(label) + '</button>').join('') + '</div>';
     if (!historyView && loading && !messages.length) {
       log.innerHTML = '<p class="xiaozhi-history-note" role="status">正在恢复最近会话…</p>';
@@ -257,7 +246,6 @@
     resize();
     if (open) {
       global.XiaozhiVoice.warm();
-      void reporting.sync();
       void restore();
       log.scrollTop = log.scrollHeight;
       if (!compact.matches && !historyView) input.focus({ preventScroll: true });
@@ -299,13 +287,6 @@
     historyView = false;
     const question = String(text ?? input.value).trim();
     if (!question) { input.focus(); return; }
-    if (text == null && global.Workbench?.employee() && global.XiaozhiIssue.intent(question)) {
-      try {
-        await reporting.begin(question,messages);
-      } catch(error) { UI.toast(error.message,'err'); }
-      return;
-    }
-    if (text == null && reporting.inspectIfAsked(question)) return;
     const revisionFileId = text == null && revisionTarget && question.startsWith(revisionTarget.prefix)
       ? revisionTarget.id : undefined;
     if (issueId || !sessionEditable) resetConversation();
@@ -453,11 +434,6 @@
     sessionEditable = true;
     input.value = '';
   }
-  const reporting = global.XiaozhiIssue.create({input,photoButton,photoInput,reportButton,tray:photoTray,onAnswer(text) {
-    messages.push({role:'assistant',text:'**照片观察 · 请核对**\n\n'+text});
-    render();
-    log.scrollTop=log.scrollHeight;
-  }});
   const voice = global.XiaozhiVoice.bind({ button: voiceButton, input, status: voiceStatus,
     canStart: () => !pane.hidden && !historyView && !request && !loading, onChange: renderControls });
   stop.addEventListener('click', () => request?.abort());
@@ -485,14 +461,6 @@
     ask,
     draft,
     reviseFile,
-    syncReportPhotos: () => reporting.sync(),
-    reportReceipt: ({receipt}) => {
-      input.value='';
-      messages.push({role:'assistant',text:'已提交异常 '+receipt.issueId,receipt});
-      void reporting.sync();
-      render();
-      log.scrollTop=log.scrollHeight;
-    },
     decide: ({ i, id, approved }) => UI.decideChatConfirmation(messages[i], id, approved, render),
     setPage: (title) => { context.textContent = '当前页面 · ' + title; },
   };

@@ -13,44 +13,7 @@
     (manager?api+'/enterprise-kb/files/':wb+'/files/')+encodeURIComponent(id)+'" download>'+esc(name)+'</a>').join(' ');
   const workshops=()=>global.State.bootstrap?.naming?.workshops || [];
   let reviewRows=[], sources=[], sourceFields={};
-  const docFilter={product:'',process:''};
-
-  function docsTable(rows) {
-    return table(['文件','编号 / 版次','适用范围','生效日期',''],rows.map(row=>[
-      esc(row.name),esc([row.documentNumber,row.revision].filter(Boolean).join(' · ')),
-      esc([row.product,row.process].filter(Boolean).join(' / ') || '本车间通用'),esc(date(row.effectiveFrom)),
-      '<a class="btn btn-sm" href="'+wb+'/documents/'+encodeURIComponent(row.id)+'" download>打开现行文件</a>',
-    ]),{empty:'本车间暂无符合条件的现行文件'});
-  }
-
-  Pages.employeeDocuments={
-    title:'现行文件',sub:'本车间适用的作业指导书、检验规范和控制计划',
-    async render(){
-      const {rows}=await API.get(wb+'/documents',docFilter);
-      return card('现行文件','按产品或工序找适用文件',
-        '<form id="wbDocFilter" class="qip-business-actions"><input class="inp" name="product" placeholder="产品" value="'+esc(docFilter.product)+
-        '"><input class="inp" name="process" placeholder="工序 / 工位" value="'+esc(docFilter.process)+'"><button class="btn" type="submit">筛选</button></form>'+docsTable(rows),
-        '<a class="btn btn-sm" href="#remoteKnowledge">远程知识库</a>');
-    },
-    mount(){
-      document.getElementById('wbDocFilter').onsubmit=event=>{
-        event.preventDefault();
-        Object.assign(docFilter,Object.fromEntries(new FormData(event.target)));
-        void global.AppGo('employeeDocuments');
-      };
-    },
-  };
-
   const priority=(row)=>row.priority==='overdue'?tag('已超期','red'):row.priority==='soon'?tag('三天内到期','orange'):'';
-  const issueLink=(id)=>act('打开事项','issueDetail',{id},'btn btn-sm');
-  function cases(rows,queue=false) {
-    return table(['事项','等级','车间','上报人','责任人','期限','操作'],rows.map(r=>[
-      '<b>'+esc(r.title)+'</b><div class="tz-mini">'+esc(r.id)+'</div>',tag(r.severity || '—',r.severity==='A'?'red':'blue'),
-      esc(r.workshop || '—'),esc(r.reporterName || '—'),esc(r.owner || '待指派'),esc(date(r.dueAt))+' '+priority(r),
-      queue ? act('指派','issueAssignment',{id:r.id},'btn btn-sm btn-primary')+issueLink(r.id) :
-        r.review==='pending' ? act('验收','caseReviewDecision',{id:r.id},'btn btn-sm btn-primary')+issueLink(r.id) : issueLink(r.id),
-    ]));
-  }
   function packetLinks(row) {
     if (row.state==='done' && !row.results.length) return '<span class="wb-profile-context">未发现可登记异常</span>';
     if (row.state==='failed' && row.failure) return esc(row.failure);
@@ -65,15 +28,12 @@
     ]),{empty:manager?'暂无待复核资料':'暂无批量提交资料'});
   }
 
-  Pages.supervision={
-    title:'质量待处理',sub:'收件分派、资料复核、验收和风险跟进',
+  Pages.intakeReview={
+    title:'历史资料复核',sub:'处理待复核的历史资料',
     async render(){
-      const [data,packets]=await Promise.all([API.get(wb+'/supervision'),API.get(wb+'/intake-review')]);
+      const packets=await API.get(wb+'/intake-review');
       reviewRows=packets.rows;
-      return '<div data-live-region="quality-supervision">'+card('待分派','共 '+data.counts.queue+' 条',cases(data.queue,true))+
-        card('待验收','共 '+data.counts.approvals+' 条',cases(data.approvals))+
-        card('资料复核',packets.modelAvailable?'':'模型未连接，可由主管人工处理',packetTable(packets.rows,true))+
-        card('超期与重点风险','共 '+data.counts.risks+' 条',cases(data.risks))+'</div>';
+      return card('资料复核',packets.modelAvailable?'':'模型未连接，可手动处理',packetTable(packets.rows,true));
     },
   };
   function caseReviewMarkup(row,manager=false) {
@@ -92,14 +52,14 @@
   }
 
   async function requestReview({id}) {
-    modal({title:'提交主管验收',sub:id,body:'<label class="qip-business-field">整改完成情况及验收依据'+
+    modal({title:'提交验收',sub:id,body:'<label class="qip-business-field">整改完成情况及验收依据'+
       UI.input('note','',{type:'textarea',rows:4,placeholder:'记录复测批次、结果和现场证据'})+'</label>',
       footer:act('提交申请','caseReviewSubmit',{id,requestId:crypto.randomUUID()},'btn btn-primary')});
   }
   async function submitReview({id,requestId}) {
     const {note}=UI.readForm(document.querySelector('.dm-panel'));
     await API.post(wb+'/cases/'+encodeURIComponent(id)+'/request-review',{requestId,note});
-    closeModal(); toast('已提交主管验收','ok'); await global.AppRefresh();
+    closeModal(); toast('已提交验收','ok'); await global.AppRefresh();
   }
   async function reviewCase({id}) {
     const {row}=await API.get(api+'/issues/'+encodeURIComponent(id));
@@ -154,18 +114,6 @@
   async function retryPacket({id}) {
     await API.post(wb+'/submissions/'+encodeURIComponent(id)+'/retry');
     closeModal(); toast('已加入识别队列','ok'); await global.AppRefresh();
-  }
-  async function publish({id}) {
-    const {workshops:current}=await API.get(wb+'/documents/'+encodeURIComponent(id)+'/scope');
-    modal({title:'员工阅读范围',sub:'现行版本生效后，对勾选的车间开放',
-      body:workshops().map(name=>'<label class="qip-business-field"><span><input type="checkbox" name="wbDocScope" value="'+esc(name)+'"'+
-        (current.includes(name)?' checked':'')+'> '+esc(name)+'</span></label>').join(''),
-      footer:act('保存范围','employeeDocScopeSave',{id},'btn btn-primary')});
-  }
-  async function savePublish({id}) {
-    const workshops=[...document.querySelectorAll('.dm-panel [name=wbDocScope]:checked')].map(node=>node.value);
-    await API.put(wb+'/documents/'+encodeURIComponent(id)+'/scope',{workshops});
-    closeModal(); toast('员工阅读范围已更新','ok');
   }
   function sourceTable(rows,manager=false) {
     return table(['数据源','类型 / 车间','最近运行','状态',...(manager?['操作']:[])],rows.map(r=>[
@@ -250,8 +198,8 @@
       ]),{empty:'还没有运行记录'})});
   }
 
-  global.QualityWorkflow={docsTable,sourceTable,packetTable,caseReviewMarkup,priority,statusLabels,
+  global.QualityWorkflow={caseReviewMarkup,
     actions:{caseReviewRequest:requestReview,caseReviewSubmit:submitReview,caseReviewDecision:reviewCase,caseReviewSave:saveReview,
       packetReview,packetReviewItem:packetItem,packetResolve:resolvePacket,packetRetry:retryPacket,
-      employeeDocScope:publish,employeeDocScopeSave:savePublish,sourceEdit:editSource,sourceSave:saveSource,sourceRun:runSource,sourceLogs}};
+      sourceEdit:editSource,sourceSave:saveSource,sourceRun:runSource,sourceLogs}};
 })(window);

@@ -155,7 +155,6 @@
         ${card('安全与信创治理', '技术方案第五章落地情况',
           table(['治理项', '机制', '当前状态'], [
             ['数据不出厂', '模型可指向厂内私有化部署（OpenAI 兼容端点），数据全程本地存储', tag('已支持', 'green')],
-            ['员工权限', '使用服务器签核账号，按员工角色和岗位范围授权', tag('已支持', 'green')],
             ['敏感脱敏', 'VIN / 手机号 / 身份证在进入 Prompt 前自动脱敏', tag('已开启', 'green')],
             ['全程审计', '每次工具调用留痕：谁·何时·取了什么·用途', tag('已开启', 'green')],
             ['幻觉抑制', '结论强制挂接出处，无出处降级为「假设」', tag('已开启', 'green')],
@@ -169,17 +168,4 @@
     },
   };
 
-  Pages.mobile = {
-    title: '手机使用', sub: '适用于同一服务器的员工端与管理端',
-    async render() {
-      const employeeLink = new URL('./?qipView=employee#today', location.href).href;
-      const managerLink = new URL('./?qipView=manager#today', location.href).href;
-      return card('用手机打开平台', '',
-        '<div class="mobile-help"><p>在移动 DSH 打开本插件，界面会按窗口宽度自动适配。</p>' +
-        '<p>也可在手机浏览器打开企业服务器的 HTTPS 地址，使用主管发放的账号登录。两端共享当前服务器的文件、事项和审批进度。</p>' +
-        '<div class="qip-business-actions"><a class="btn btn-primary" href="' + esc(employeeLink) + '">打开员工端</a>' +
-        '<a class="btn" href="' + esc(managerLink) + '">打开管理端</a></div>' +
-        '<p>向员工发送正式接入地址，请从「远程知识库 → 作为服务器，发放接入」复制企业端链接。</p></div>');
-    },
-  };
 })(window);

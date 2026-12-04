@@ -77,9 +77,20 @@
     }));
   }
 
+  function addMember(dept = global.State.bootstrap?.org?.dept || '') {
+    editor('新增团队成员', '<label>姓名<input class="inp" name="name" required maxlength="80"></label>' +
+      '<label>部门<input class="inp" name="dept" maxlength="80" value="'+esc(dept)+'"></label>',
+      async (form) => {
+        const name=form.elements.name.value.trim();
+        if (!name) throw Error('请输入姓名');
+        await API.post('/qip-real-workbench/api/members',{name,dept:form.elements.dept.value.trim()});
+        await global.AppRefresh();
+      });
+  }
+
   async function editMember() {
     const data = await API.get(endpoint);
-    if (!data.members.length) return toast('请先在「知识与团队 → 员工账号」添加成员', 'warn');
+    if (!data.members.length) return addMember(data.dept);
     const ordered = data.members.slice().sort((a, b) => Number(b.dept === data.dept) - Number(a.dept === data.dept) || a.name.localeCompare(b.name, 'zh'));
     const label = (member) => [member.name, member.dept || '未分部门', member.id].join(' · ');
     const form = editor('维护成员带教档案', `<label>选择成员<select class="inp" name="member">${ordered.map((m) =>
@@ -116,6 +127,7 @@
       const data = await API.get(endpoint);
       return '<div class="growth-header"><h2 data-live-region="growth-department">' + esc(data.dept || '部门带教') +
         '</h2><div class="qip-business-actions"><button class="btn" type="button" data-growth-edit="goals">设置带教目标</button>' +
+        '<button class="btn" type="button" data-growth-edit="add">新增团队成员</button>' +
         '<button class="btn btn-primary" type="button" data-growth-edit="member">维护成员档案</button></div></div>' +
         dashboard(data) + card('AI 模拟演练', '', '<div class="qip-business-actions">' +
           ['漆面颗粒流出', '模组绝缘电阻偏低', '焊点虚焊流出', '客户投诉高压快充异常'].map((scenario) =>
@@ -126,7 +138,7 @@
       document.querySelectorAll('[data-growth-edit]').forEach((button) => {
         button.onclick = async () => {
           button.disabled = true;
-          try { await (button.dataset.growthEdit === 'goals' ? editGoals() : editMember()); }
+          try { await {goals:editGoals, member:editMember, add:addMember}[button.dataset.growthEdit](); }
           catch (error) { toast(error.message, 'err'); }
           finally { button.disabled = false; }
         };

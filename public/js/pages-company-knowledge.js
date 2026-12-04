@@ -83,12 +83,10 @@
         <div class="ek-actions"><a class="btn btn-sm" href="${esc(fileUrl(file.id))}" download>下载</a>
         ${file.chunkCount > 0 ? button('索引正文', 'passages', file.id) : ''}
         ${file.matterState ? button('事项识别', 'matter', file.id) : ''}
-        ${global.Signing.canManage() && current.scope === 'company' && !current.id.startsWith('business-import') &&
+        ${current.scope === 'company' && !current.id.startsWith('business-import') &&
           file.effective && !file.legacyOriginal && /\.(docx|xlsx)$/i.test(file.name) ? button('小质修订', 'reviseFile', file.id) : ''}
-        ${global.Signing.canManage() ? button('版次', 'version', file.id, 'btn btn-sm') : ''}
-        ${global.Signing.canManage() && file.revisionState === 'released' && current.scope==='company' && !/^(business-import|employee-submission)/.test(current.id)
-          ? act('员工阅读范围','employeeDocScope',{id:file.id},'btn btn-sm') : ''}
-        ${!global.Signing.canManage() || ['released','withdrawn','cancelled'].includes(file.revisionState) ? '' : button('删除', 'removeFile', file.id, 'btn btn-sm ek-danger')}</div></article>`;
+        ${button('版次', 'version', file.id, 'btn btn-sm')}
+        ${['released','withdrawn','cancelled'].includes(file.revisionState) ? '' : button('删除', 'removeFile', file.id, 'btn btn-sm ek-danger')}</div></article>`;
     }).join('');
     return `
       <div class="ek-toolbar"><span>归档体系文件、产品资料、工艺资料和专家资料</span><div class="ek-actions"><a class="btn btn-sm" href="#remoteKnowledge">远程知识库</a> ${button('问问题', 'openAsk', '', 'btn btn-sm')}</div></div>
@@ -154,7 +152,7 @@
       result.state === 'unreadable' ? '这份原件暂时没有可读取的正文。' : '未发现需要新建的质量事项。');
     const resultBody = list('已登记',result.created) + list('已有事项',result.duplicates) + list('需要复核',result.review);
     const panel = modal({title:'文件事项识别',sub:matterLabels[result.state],body:resultBody || '<p>'+esc(message)+'</p>',
-      footer:result.error && global.Signing.canManage() ? '<button type="button" class="btn btn-primary" data-matter-retry>重试识别</button>' : ''});
+      footer:result.error ? '<button type="button" class="btn btn-primary" data-matter-retry>重试识别</button>' : ''});
     panel.querySelector('[data-matter-retry]')?.addEventListener('click',async(event) => {
       const button=event.currentTarget;
       button.disabled=true;
@@ -575,7 +573,7 @@
             ${button('历史', 'openHistory', '', 'qa-tool')}
             ${button('新对话', 'newChat', '', 'qa-tool qa-new-chat')}
             <span class="qa-toolbar-divider" aria-hidden="true"></span>
-            <a class="qa-tool" href="platform-help.html#guide-qualityQuestions" target="_blank" rel="noopener">帮助</a>
+            <a class="qa-tool" href="platform-site/index.html#guide-qualityQuestions" target="_blank" rel="noopener">帮助</a>
             <button type="button" class="qa-tool" data-act="toggleXiaozhi" aria-controls="xiaozhiPane" aria-expanded="${expanded}">小质</button>
           </div>
         </header>

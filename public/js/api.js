@@ -4,17 +4,10 @@
 (function (global) {
   'use strict';
 
-  function scopedHeaders() {
-    return global.Workbench?.employee() ? { 'X-QIP-Workbench': 'employee' } : {};
-  }
-  function checkSession(response) {
-    if (response.status === 401 && global.Signing?.state.actor) location.reload();
-  }
   async function req(method, path, body, signal) {
-    const opt = { method, headers: scopedHeaders(), signal };
+    const opt = { method, headers: {}, signal };
     if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
     const res = await fetch(path, opt);
-    if (!path.startsWith('/qip-real-workbench/api/signing')) checkSession(res);
     const txt = await res.text();
     let json;
     try { json = txt ? JSON.parse(txt) : {}; } catch (e) { throw new Error('服务端返回了非 JSON 内容（HTTP ' + res.status + '）：' + txt.slice(0, 200)); }
@@ -45,10 +38,9 @@
 
     async stream(path, payload, onEvent, signal, requireTerminal = false) {
       const res = await fetch(path, {
-        method: 'POST', headers: { ...scopedHeaders(), 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload), signal,
       });
-      checkSession(res);
       if (!res.ok) {
         let msg = 'HTTP ' + res.status;
         try { const j = await res.json(); msg = j.error || msg; } catch (e) {}

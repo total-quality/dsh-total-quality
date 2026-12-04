@@ -285,7 +285,7 @@
   Pages.dataManagement = {
     title: '数据管理', sub: '导入业务台账、管理示例及备份',
     async render() {
-      const data = global.Signing.canManage() ? await API.get('/qip-real-workbench/api/data/management') : null;
+      const data = await API.get('/qip-real-workbench/api/data/management');
       const total = (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0);
       const removable = data ? total(data.remove) : 0;
       const retained = data ? total(data.retained) : 0;
@@ -296,6 +296,7 @@
         ${act('下载导入模板', 'exportData', { template: true }, 'btn')}
         ${act('维护测量特性', 'goto', {page:'spc'}, 'btn')}
         ${act('业务数据源','goto',{page:'dataSources'},'btn')}
+        ${act('历史资料复核','goto',{page:'intakeReview'},'btn')}
         ${act('查看导入原件', 'openImportedFiles', {}, 'btn')}
         <a class="btn" href="#companyLibrary">上传企业知识库资料</a>
       </div><p>确认导入后，原件归档到企业知识库，台账记录可追溯到来源文件。</p>`);
@@ -305,7 +306,7 @@
         <p>${removable ? '可移除 ' + removable + ' 条示例记录。' : '当前没有可移除的已确认示例。'}${retained ? ' 另有 ' + retained + ' 条示例因已修改、存在引用或关联资料而保留。' : ''} 旧版来源无法确认的记录继续保留。</p>
         <div class="qip-business-actions"><button class="btn ${removable ? '' : 'btn-primary'}" type="button" data-act="loadDemo" ${data.demoCleanupPending ? 'disabled' : ''}>${removable || retained ? '补齐示例数据' : '载入示例数据'}</button>
         <button class="btn btn-primary" type="button" data-act="removeDemo" ${removable ? '' : 'disabled'}>仅移除示例</button></div>`) +
-        card('业务备份', '', `<p>备份包括业务台账、企业知识库、附件、体系文件和报告。</p><div class="qip-business-actions">${global.Signing.backupButtons()}</div>`) +
+        card('业务备份', '', `<p>备份包括业务台账、企业知识库、附件、体系文件和报告。</p><div class="qip-business-actions">${global.BusinessControls.backupButtons()}</div>`) +
         card('清空业务数据', '', `<p>清空质量运营、研发和聊天等业务台账，真实记录也会被清除。</p>
           <button class="btn qms-confirm-remove" type="button" data-act="clearData">查看清空范围</button>`) : '';
       return imported + controls + `<div class="footer-note">${brand()} · 数据管理</div>`;
