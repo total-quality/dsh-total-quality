@@ -94,10 +94,6 @@ global.Scale = {
     const def = Pages[page];
     const employeeTitle = global.Workbench.employee() && { today:'我的工作', approval:'审批与进度', settings:'个人设置' }[page];
     document.getElementById('pgTitle').textContent = employeeTitle || def.title || page;
-    const guideIds = new Set(['today','matters','rdq','sqm','qtools','report','qmsSurvey','qmsManual','qmsProc',
-      'companyLibrary','qualityQuestions','growth','settings','spc','benefit','market','arch','mobile','init','qrqc','approval']);
-    const guide = page === 'projects' ? 'eightd' : page === 'issues' ? 'problem' : guideIds.has(page) ? page : '';
-    document.getElementById('moduleHelp').href = page==='remoteKnowledge' ? 'remote-knowledge-help.html' : 'platform-help.html#'+(guide ? 'guide-'+guide : 'guides');
     global.XiaoZhi.setPage(employeeTitle || def.title || page);
     document.getElementById('pgSub').textContent = employeeTitle ? '' : def.sub || '';
     if (location.hash.slice(1) !== page) history[opts.replace ? 'replaceState' : 'pushState'](null,'','#'+page);
@@ -1557,14 +1553,6 @@ global.Scale = {
     const p = location.hash.slice(1);
     if ((p || 'today') !== State.page) go(p || 'today',{replace:true});
   }
-  document.getElementById('moduleHelp').addEventListener('click',(event)=>{
-    if (State.page !== 'employeeData') return;
-    event.preventDefault();
-    modal({title:'数据接入使用帮助',body:'<ol><li>选对应数据类型，下载模板并填写首行列名下的记录。提交前先检查预检结果和重复行。</li>' +
-      '<li>测量须填写本车间的特性编号。编号缺失可请管理端在「数据管理 → 维护测量特性」设置。</li>' +
-      '<li>一般资料在数据接入页上传，现场证据在事项详情中上传。原件归档后可以打开或下载。</li>' +
-      '<li>外部系统可用个人导入令牌推送 JSON。进入「数据库 / 系统接口」可查看每类数据的请求示例。</li></ol>'});
-  });
   window.addEventListener('hashchange',readHistoryPage);
   window.addEventListener('popstate',readHistoryPage);
 
