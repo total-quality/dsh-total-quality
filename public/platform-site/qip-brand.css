@@ -10,7 +10,7 @@
   display: block;
   width: 55px;
   height: 26px;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
   mix-blend-mode: multiply;
 }
