@@ -20,10 +20,10 @@
   const TABS = [
     ['library', '供应商及资料'],
     ['inspect', '来料检验'],
-    ['quality', '评分与整改'],
     ['ai', '供应商管理AI助手'],
   ];
   const BASE = '/qip-real-workbench/api/sqm';
+  const ALL_SUPPLIERS = '全部供应商资料';
   const libraryPath = (id = S.openId) => BASE + '/library/' + id;
   const button = (label, action, args = {}, cls = 'btn', attrs = {}) =>
     '<button type="button" class="' + cls + '" data-act="' + action + '" data-args="' + esc(JSON.stringify(args)) + '"'
@@ -206,7 +206,7 @@
           <div class="sqm-ai-supplier">
             <label for="sqmAiSupplier">检索范围</label>
             <select class="sqm-select" id="sqmAiSupplier"${S.aiCtrl ? ' disabled' : ''}>
-              <option value="">全部供应商及本机资料</option>${opts}
+              <option value="">${ALL_SUPPLIERS}</option>${opts}
             </select>
           </div>
           <div>${button('历史','sqmHistory')} ${button('新对话', 'sqmResetChat')}</div>
@@ -230,19 +230,6 @@
       </section>`;
   }
 
-  async function renderQuality() {
-    const [scores,scars] = await Promise.all([API.get(BASE+'/scorecard',{period:S.scorePeriod}),API.get(BASE+'/scars',{open:1})]);
-    S.scorePeriod = scores.period;
-    S.openScars = scars.rows;
-    return tabBar()+card('供应商月度评分','实检与整改按所选月份统计，基础分取当前供应商评分',
-      '<label>月份 <input class="inp" id="sqmScorePeriod" type="month" value="'+esc(scores.period)+'"></label>'+
-      UIx.table(['供应商','实检批次','实检合格率','未关闭整改','逾期整改','综合分'],scores.rows.map((row) => [
-        esc(row.name),row.lots,row.passRate==null?'—':row.passRate+'%',row.openScars,row.overdueScars,row.final,
-      ])))+card('进行中的整改单','推进至 D7 后记录验证证据并关闭',
-        UIx.table(['问题','供应商','阶段','责任人',''],scars.rows.map((row) => [esc(row.title),esc(row.supplierName),esc(row.stage),esc(row.owner),
-          button('处理','sqmManageScar',{id:row.id},'btn btn-sm')])));
-  }
-
   /* ==================== 汇总路由 ==================== */
   Pages.sqm = {
     title: '供应商质量管理助手',
@@ -251,7 +238,6 @@
       if (S.tab === 'library') return renderLibrary();
       if (S.tab === 'inspect') return renderInspect();
       if (S.tab === 'ai') return renderAi();
-      if (S.tab === 'quality') return renderQuality();
       S.tab = 'inspect';
       return renderInspect();
     },
@@ -259,9 +245,6 @@
       document.getElementById('sqmFileInput')?.addEventListener('change', uploadFiles);
       const select = document.getElementById('sqmAiSupplier');
       if (select) select.addEventListener('change', () => changeSupplier(select.value));
-      document.getElementById('sqmScorePeriod')?.addEventListener('change',(event) => {
-        if (event.target.value) { S.scorePeriod=event.target.value; rerender(); }
-      });
       const field = document.getElementById('sqmInput');
       if (field) {
         field.addEventListener('input', () => { S.aiDraft = field.value; });
@@ -503,13 +486,11 @@
     },
     sqmAiCopy: () => { const el = document.getElementById('aiDraftText'); if (el) { if (navigator.clipboard) navigator.clipboard.writeText(el.innerText); toast('已复制到剪贴板'); } },
 
-    /* 导出评分卡 */
-
     /* AI 对话 */
     sqmAsk: ({ text }, element) => {
       const field = document.getElementById('sqmInput');
       const supplier = S.suppliers.find((s) => s.id === S.aiSupplier);
-      S.aiDraft = (supplier ? '请根据「' + supplier.name + '」的资料，' : '请根据供应商台账和本机资料，') + text;
+      S.aiDraft = (supplier ? '请根据「' + supplier.name + '」的资料，' : '请根据全部供应商资料，') + text;
       if (field) {
         const menu = element?.closest('details');
         if (menu) menu.open = false;
@@ -533,36 +514,6 @@
       if (S.aiCtrl) return toast('请先结束当前回复','warn');
       return global.AssistantHistory.open(historyScope(),(row) => { loadHistory(row);return rerender(); },
         (id) => { if (id===S.aiSession) {resetChat();return rerender();} });
-    },
-    sqmManageScar: ({id}) => {
-      const row = S.openScars?.find((item) => item.id===id);
-      if (!row) return;
-      const verification = row.stage==='D7 效果验证';
-      modal({title:'处理整改单',body:'<p>'+esc(row.title)+'</p><p>当前阶段 '+esc(row.stage)+'</p>'+
-        '<form id="sqmScarForm"><label class="sqm-field"><span>'+(verification?'验证证据':'处理意见')+'</span>'+
-        input('evidence',verification?(row.verificationEvidence || ''):'',{type:'textarea'})+'</label>'+
-        (verification?'<label><input type="checkbox" name="verified" required'+(row.verified?' checked':'')+'> 效果验证已完成</label>':'')+
-        '<p role="alert" class="sqm-warnbox" hidden></p></form>',
-        footer:'<button class="btn" type="button" data-act="__closeModal">取消</button><button type="submit" class="btn btn-primary" form="sqmScarForm">'+
-          (verification?'验证并关闭':'推进下一阶段')+'</button>',
-        onMount(panel) {
-          const form=panel.querySelector('#sqmScarForm');
-          form.addEventListener('submit',async (event) => {
-            event.preventDefault();
-            if(form.inert) return;
-            form.inert=true;
-            const fields=new FormData(form), warning=form.querySelector('[role="alert"]');
-            try {
-              const evidence=readForm(form).evidence;
-              const body=verification?{id,stage:'已关闭',verified:fields.has('verified'),verificationEvidence:evidence}
-                :{id,advance:true,note:evidence};
-              await API.post(BASE+'/scar',body);
-              closeModal(); await rerender();
-            } catch(error) { warning.hidden=false;warning.textContent=error.message; }
-            finally { form.inert=false; }
-          });
-        },
-      });
     },
   };
 
@@ -662,7 +613,7 @@
   function renderMsgs() {
     if (!S.aiMsgs.length) return `<div class="sqm-chat-welcome">
       <h1>供应商管理 AI 助手</h1>
-      <p>默认综合检索全部供应商和本机资料，可在上方限定一家供应商。</p>
+      <p>默认检索${ALL_SUPPLIERS}，可在上方选择一家供应商。</p>
       <div class="sqm-chat-prompts" aria-label="常用问题">${questionButtons()}</div>
     </div>`;
     return S.aiMsgs.map((m, i) => {

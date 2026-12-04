@@ -3821,7 +3821,7 @@ route('POST', /^\/api\/sqm\/ai\/chat$/, async (req, res) => {
     return finish({...result,ok:true,supplierId:s?.id || '',sources:[]});
   }
   if (s && supplierLibrary.identify(suppliers, question).some((row) => row.id !== s.id)) {
-    return finish({text:'问题涉及其他供应商。可切换到「全部供应商及本机资料」一起检索，或选择要查询的供应商。',sources:[]});
+    return finish({text:'问题涉及其他供应商。可切换到「全部供应商资料」一起检索，或选择要查询的供应商。',sources:[]});
   }
   const history = (previous ? savedHistory.map(({role,content}) => ({role,text:content})) : Array.isArray(body.history) ? body.history : []).slice(-6)
     .filter((msg) => msg && ['user', 'assistant'].includes(msg.role))
@@ -3835,7 +3835,7 @@ route('POST', /^\/api\/sqm\/ai\/chat$/, async (req, res) => {
   }));
   const incoming = targets.flatMap(sqmChatIncoming);
   const scars = targets.flatMap(sqmChatCorrections);
-  const title = s?.name || '全部供应商及本机资料';
+  const title = s?.name || '全部供应商资料';
   const platform = supplierLibrary.collectPlatform(store.db, s, supAll(true), readSupplierReport).map((row) => {
     const { file, ...record } = row;
     if (file && file === path.basename(file)) record.url = '/qip-real-workbench/api/reports/download/' + encodeURIComponent(file);
