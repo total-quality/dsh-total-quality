@@ -141,6 +141,7 @@ async function extract(filename, buf) {
 }
 
 const DOC_FIELDS = 'id, folderId, name, size, description, indexStatus, createdAt';
+const GENERAL_FOLDER = '综合资料';
 function open(file) {
   const { DatabaseSync } = require('node:sqlite');
   const db = typeof file === 'string' ? new DatabaseSync(file) : file;
@@ -157,19 +158,39 @@ function open(file) {
     'CREATE INDEX IF NOT EXISTS sqm_documents_by_supplier ON sqm_documents(supplierId, folderId);'
   );
   const folder = db.prepare('SELECT id, parentId, name FROM sqm_folders WHERE supplierId=? AND id=?');
+  const generalKey = normalize(GENERAL_FOLDER);
+  const generalFolder = db.prepare("SELECT id FROM sqm_folders WHERE supplierId=? AND parentId='' AND nameKey=?");
+  const insertGeneral = db.prepare("INSERT INTO sqm_folders VALUES (?, ?, '', ?, ?) ON CONFLICT(supplierId, parentId, nameKey) DO NOTHING");
+  function requireMutableFolder(supplierId, id) {
+    if (id === generalFolder.get(supplierId, generalKey)?.id) fail(409, '默认的综合资料目录不能重命名或删除');
+  }
   function requireFolder(supplierId, id) {
     if (!id) return;
     if (!folder.get(supplierId, id)) fail(404, '目录不存在，请重新选择');
   }
   return {
+    ensureGeneral(supplierId) {
+      const existing=generalFolder.get(supplierId, generalKey);
+      if (existing) return existing.id;
+      insertGeneral.run(randomUUID(), supplierId, GENERAL_FOLDER, generalKey);
+      return generalFolder.get(supplierId, generalKey).id;
+    },
+    hasMaterials(supplierId) {
+      return !!db.prepare('SELECT 1 FROM sqm_documents WHERE supplierId=? LIMIT 1').get(supplierId) ||
+        !!db.prepare("SELECT 1 FROM sqm_folders WHERE supplierId=? AND (parentId<>'' OR nameKey<>?) LIMIT 1").get(supplierId, generalKey);
+    },
     list(supplierId) {
+      const defaultFolderId = generalFolder.get(supplierId, generalKey)?.id || '';
       return {
-        folders: db.prepare('SELECT id, parentId, name FROM sqm_folders WHERE supplierId=? ORDER BY name COLLATE NOCASE').all(supplierId),
+        defaultFolderId,
+        folders: db.prepare("SELECT id, parentId, name FROM sqm_folders WHERE supplierId=? ORDER BY (parentId='' AND nameKey=?) DESC, name COLLATE NOCASE")
+          .all(supplierId, generalKey),
         documents: db.prepare('SELECT ' + DOC_FIELDS + ' FROM sqm_documents WHERE supplierId=? ORDER BY createdAt DESC').all(supplierId),
       };
     },
     saveFolder(supplierId, body) {
       const id = clean(body.id);
+      if (id) requireMutableFolder(supplierId, id);
       requireFolder(supplierId, id || clean(body.parentId));
       const parentId = id ? folder.get(supplierId, id).parentId : clean(body.parentId);
       const name = clean(body.name, 120);
@@ -187,13 +208,14 @@ function open(file) {
     },
     removeFolder(supplierId, id) {
       if (!id) fail(400, '根目录不能删除');
+      requireMutableFolder(supplierId, id);
       requireFolder(supplierId, id);
       const children = db.prepare('SELECT id FROM sqm_folders WHERE supplierId=? AND parentId=? LIMIT 1').get(supplierId, id);
       const files = db.prepare('SELECT id FROM sqm_documents WHERE supplierId=? AND folderId=? LIMIT 1').get(supplierId, id);
       if (children || files) fail(409, '请先处理目录下的文件和子目录');
       db.prepare('DELETE FROM sqm_folders WHERE supplierId=? AND id=?').run(supplierId, id);
     },
-    async upload(supplierId, folderId, filename, bytes) {
+    async upload(supplierId, folderId, filename, bytes, checkOwner) {
       const name = clean(filename, 240);
       if (!name || /[\\/\r\n]/.test(name) || name === '.' || name === '..') fail(400, '文件名无效');
       if (!bytes.length) fail(400, '请选择内容非空的文件');
@@ -204,6 +226,7 @@ function open(file) {
       const previous = same();
       if (previous) return { document: previous, duplicate: true };
       const indexed = await extract(name, bytes);
+      checkOwner?.();
       requireFolder(supplierId, folderId);
       const duplicate = same();
       if (duplicate) return { document: duplicate, duplicate: true };

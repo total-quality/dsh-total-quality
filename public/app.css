@@ -998,6 +998,8 @@ select.inp { background:#fff; }
 }
 @container workspace (max-width: 540px) { .sqm-chat-keyboard { display:none; } }
 .rdq-menu[hidden] { display:none; }
+.rdq-project-ledger { margin-top:14px; }
+.rdq-project-ledger > summary { cursor:pointer; font-weight:700; }
 
 .sqm-chat-welcome { max-inline-size:48rem; }
 .sqm-chat-welcome p { margin-block:6px 14px; }

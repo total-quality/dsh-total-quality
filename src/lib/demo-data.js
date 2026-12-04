@@ -111,7 +111,7 @@ function load(store, scale, extras, reusable = new Map()) {
   return { seeded, skipped };
 }
 
-function preview(db, hasSupplierFiles, hasMemberAccount = () => false) {
+function preview(db, hasSupplierFiles, hasMemberAccount = () => false, hasProjectFiles = () => false) {
   const records = db.meta.demoRecords || {};
   const candidates = new Map();
   const byId = new Map();
@@ -126,7 +126,7 @@ function preview(db, hasSupplierFiles, hasMemberAccount = () => false) {
       const key = keyOf(collection, row);
       if (!Object.hasOwn(records, key)) continue;
       if (hash(row) !== records[key] || (collection === 'suppliers' && hasSupplierFiles(row.id)) ||
-          (collection === 'members' && hasMemberAccount(row.id))) {
+          (collection === 'members' && hasMemberAccount(row.id)) || (collection === 'rdprojects' && hasProjectFiles(row.id))) {
         retained[collection] = (retained[collection] || 0) + 1;
         continue;
       }

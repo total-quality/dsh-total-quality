@@ -6,6 +6,7 @@
   const Pages = global.Pages = global.Pages || {};
   const UIx = global.UI;
   const API = global.API;
+  const materials = global.MaterialLibrary;
   const modal = UIx.modal;
   const closeModal = UIx.closeModal;
   const toast = UIx.toast;
@@ -17,8 +18,13 @@
     aiCtrl: null,
     aiSession: '',
     aiEditable: true,
-    view:'chat',
+    view:'library',
     selectedProject:'',
+    folderId:null,
+    library:null,
+    ledgerOpen:false,
+    aiProject:'',
+    nextProjectName:'',
     draft: '',
   };
 
@@ -66,12 +72,26 @@
     S.draft = '';
   }
 
+  const historyScope = () => ({mode:'rdq',projectId:S.aiProject});
   async function renderAi() {
-    if (!S.aiSession) {
-      const row = await global.AssistantHistory.latest({mode:'rdq'}).catch(() => null);
-      if (!S.aiSession) { if (row) loadHistory(row); else resetChat(); }
+    const {rows:projects} = await API.get(rdBase+'/projects');
+    if (S.aiProject && !projects.some(({id})=>id===S.aiProject)) {
+      S.aiProject = '';
+      S.aiSession = '';
     }
+    if (!S.aiSession) {
+      const scope = historyScope();
+      const row = await global.AssistantHistory.latest(scope).catch(() => null);
+      if (!S.aiSession && scope.projectId===S.aiProject) { if (row) loadHistory(row); else resetChat(); }
+    }
+    const options = projects.map(({id,name})=>'<option value="'+esc(id)+'"'+(id===S.aiProject?' selected':'')+'>'+esc(name)+'</option>').join('');
     return `<section class="rdq-chat" aria-label="研发质量对话">
+      <header class="sqm-ai-scope"><div class="sqm-ai-supplier">
+        <label for="rdqAiProject">检索范围</label>
+        <select class="sqm-select" id="rdqAiProject"${S.aiBusy?' disabled':''}>
+          <option value="">全部研发项目资料</option>${options}
+        </select>
+      </div></header>
       <div class="rdq-history" id="rdqMsgs" role="log" aria-label="对话内容">
         <div class="rdq-thread" id="rdqThread">${msgsHtml()}</div>
       </div>
@@ -107,12 +127,20 @@
     return S.aiMsgs.map((m, i) => {
       if (m.role === 'user') return `<div class="sqm-msg user"><div class="b">${esc(m.text)}</div></div>`;
       return '<div class="sqm-msg ai"><div class="ico">质</div><div class="b"><div class="chat-md">' +
-        UIx.md(m.text) + '</div>' + UIx.answerStatus(m, UIx.act('继续生成', 'rdqResume', { i }, 'btn btn-sm')) + UIx.chatConfirmations(m.pending, 'rdqDecision', i) + '</div></div>';
+        UIx.md(m.text) + '</div>' + materialSources(m.sources) + UIx.answerStatus(m, UIx.act('继续生成', 'rdqResume', { i }, 'btn btn-sm')) + UIx.chatConfirmations(m.pending, 'rdqDecision', i) + '</div></div>';
     }).join('') || `<div class="rdq-welcome">
       <h1>研发 AI 助手</h1>
       <p>选择一种研发任务，把项目、产品或现有资料补进问题里。</p>
       <div class="rdq-prompts" aria-label="示例问题">${exampleButtons()}</div>
     </div>`;
+  }
+
+  function materialSources(sources) {
+    if (!sources?.length) return '';
+    return '<details class="sqm-sources"><summary>查看项目资料（'+sources.length+'）</summary><ul>'+
+      sources.map(({url,title,detail,ref})=>'<li>'+esc('['+ref+'] '+title)+(detail?' · '+esc(detail):'')+
+        (url?.startsWith('/qip-real-workbench/api/rdq/library/')?' <a href="'+esc(url)+'" download>下载原件</a>':'')+'</li>').join('')+
+      '</ul></details>';
   }
 
   function scrollToLatest() {
@@ -131,27 +159,50 @@
     send.dataset.act = S.aiBusy ? 'rdqStop' : 'rdqSend';
     send.textContent = S.aiBusy ? '停止' : '发送';
     document.getElementById('rdqExamples').hidden = !S.aiMsgs.length;
+    document.getElementById('rdqAiProject').disabled = S.aiBusy;
   }
 
   const rdBase = '/qip-real-workbench/api/rdq';
   const dateValue = (value) => String(value || '').slice(0,10);
-  const ledgerButton = (label,action,args = {}) => '<button type="button" class="btn btn-sm" data-act="'+
+  const ledgerButton = (label,action,args = {},cls = 'btn btn-sm') => '<button type="button" class="'+esc(cls)+'" data-act="'+
     esc(action)+'" data-args="'+esc(JSON.stringify(args))+'">'+esc(label)+'</button>';
 
-  async function renderLedger() {
-    const {rows} = await API.get(rdBase+'/projects');
-    if (!rows.some((row) => row.id===S.selectedProject)) S.selectedProject = rows[0]?.id || '';
-    const selected = S.selectedProject ? await API.get(rdBase+'/project/'+encodeURIComponent(S.selectedProject)) : null;
-    const picker = rows.map((row) => '<option value="'+esc(row.id)+'"'+(row.id===S.selectedProject?' selected':'')+'>'+esc(row.name)+'</option>').join('');
-    return UIx.card('研发项目', '', (rows.length?'<label>当前项目 <select class="inp" id="rdqLedgerProject">'+picker+'</select></label>':UIx.empty('请新建研发项目')),
-      ledgerButton('新建项目','rdqLedgerEdit',{type:'project'})+
-      (selected?ledgerButton('编辑项目','rdqLedgerEdit',{type:'project',id:selected.project.id}):'')) +
-      (selected ? UIx.card('研发阶段门','', '<p>'+esc(selected.project.stage)+' · '+esc(selected.project.gate)+'</p>'+
+  const rdLibrary = (id = S.selectedProject) => rdBase+'/library/'+encodeURIComponent(id);
+  async function renderProjectLibrary() {
+    const {rows,nextProjectName} = await API.get(rdBase+'/projects');
+    S.nextProjectName = nextProjectName;
+    if (!rows.some(({id})=>id===S.selectedProject)) {
+      S.selectedProject=rows[0]?.id || '';
+      S.folderId=null;
+    }
+    const projectId=S.selectedProject;
+    const project=rows.find(({id})=>id===projectId);
+    const projectRows=rows.map((row)=>'<li>'+
+      materials.directoryRow(row,row.id===projectId,'rdqPickProject','rdqEditProject','',{edit:'编辑研发项目'})+'</li>').join('');
+    const projectPane=`<section class="sqm-lib-pane" aria-label="研发项目">
+      <header><b>研发项目</b>${ledgerButton('新增研发项目','rdqLedgerEdit',{type:'project'},'btn btn-primary')}</header>
+      <ul class="sqm-lib-list">${projectRows || '<li class="sqm-empty">暂无研发项目</li>'}</ul>
+    </section>`;
+    if (!project) {
+      S.library=null;
+      return '<div class="sqm-library">'+projectPane+'</div>';
+    }
+    const [data,selected]=await Promise.all([API.get(rdLibrary(projectId)),API.get(rdBase+'/project/'+encodeURIComponent(projectId))]);
+    const folderId=materials.selectedFolder(data,S.folderId);
+    if (S.selectedProject===projectId) { S.library=data; S.folderId=folderId; }
+    const files=materials.panes(data,{prefix:'rdq',path:rdLibrary(projectId),folderId,ownerName:project.name,
+      fileLabel:'项目文件',ask:ledgerButton('问研发 AI','rdqAskProject',{id:projectId})});
+    return `<div class="sqm-library">${projectPane}${files}</div>
+      <details class="card rdq-project-ledger"${S.ledgerOpen?' open':''}><summary>项目台账</summary>${renderLedger(selected)}</details>`;
+  }
+
+  function renderLedger(selected) {
+    return UIx.card('研发阶段门','', '<p>'+esc(selected.project.stage)+' · '+esc(selected.project.gate)+'</p>'+
         (selected.project.gateHistory || []).slice(-4).map(row=>'<p>'+esc([row.stage,row.conclusion,row.by,row.opinion].filter(Boolean).join(' · '))+'</p>').join(''),
         selected.project.completedAt ? '' :
           ledgerButton('登记评审结论','rdqGate',{id:selected.project.id})+
-          (selected.project.gate==='通过' && selected.project.stageIndex<4 ? ledgerButton('推进下一阶段','rdqGate',{id:selected.project.id,advance:true}) : '')) : '') +
-      (selected ? UIx.card('试产批次','纠正已录入的检验结果时，同步更新关联问题',
+          (selected.project.gate==='通过' && selected.project.stageIndex<4 ? ledgerButton('推进下一阶段','rdqGate',{id:selected.project.id,advance:true}) : '')) +
+      UIx.card('试产批次','纠正已录入的检验结果时，同步更新关联问题',
         UIx.table(['批次','检验数','不良数','结论',''],selected.trials.map((row) => [esc(row.batch),row.qty,row.defect,esc(row.result),ledgerButton('编辑','rdqLedgerEdit',{type:'trial',id:row.id})])),
         ledgerButton('登记试产','rdqLedgerEdit',{type:'trial'}))+
       UIx.card('DFMEA','S、O、D 分别填 1 至 10 的整数',
@@ -159,7 +210,7 @@
         ledgerButton('录入 DFMEA','rdqLedgerEdit',{type:'dfmea'}))+
       UIx.card('关联设计问题','',UIx.table(['问题','状态','试产纠正后复核',''],selected.issues.map((row) =>
         [esc(row.title),esc(row.status),row.trialReviewRequired?'待复核':'—',
-          row.status!=='已关闭' || row.trialReviewRequired ? ledgerButton('复核或更新','rdqIssueReview',{id:row.id,status:row.status}) : '']))) : '');
+          row.status!=='已关闭' || row.trialReviewRequired ? ledgerButton('复核或更新','rdqIssueReview',{id:row.id,status:row.status}) : ''])));
   }
 
   const ledgerFields = {
@@ -175,9 +226,11 @@
     const row = (type==='project'?selected?.project:(type==='trial'?selected?.trials:selected?.dfmea)?.find((item) => item.id===id)) || {};
     const projectId = S.selectedProject;
     modal({
-      title:type==='project'?'研发项目':type==='trial'?'试产登记':'DFMEA',
+      title:type==='project'?(id?'编辑研发项目':'新增研发项目'):type==='trial'?'试产登记':'DFMEA',
       body:'<form id="rdqLedgerForm" class="grid g2">'+ledgerFields[type].map(([key,label,format]) =>
-        '<label class="sqm-field"><span>'+esc(label)+'</span>'+UIx.input(key,format==='date'?dateValue(row[key]):(row[key]??''),{type:format || 'text'})+'</label>').join('')+
+        '<label class="sqm-field"><span>'+esc(label)+'</span>'+UIx.input(key,format==='date'?dateValue(row[key]):(row[key]??''),{
+          type:format || 'text', placeholder:type==='project' && key==='name' && !id ? S.nextProjectName : undefined
+        })+'</label>').join('')+
         '<p id="rdqLedgerError" role="alert" class="sqm-warnbox" hidden></p></form>',
       footer:'<button type="button" class="btn" data-act="__closeModal">取消</button><button type="submit" form="rdqLedgerForm" class="btn btn-primary">保存</button>',
       onMount(panel) {
@@ -193,7 +246,10 @@
             for (const [key,,format] of ledgerFields[type]) if (format==='date' && !data[key]) delete data[key];
             const result = await API.post(rdBase+'/'+type,{...data,id,projectId});
             if (!result.ok) throw new Error(result.error || '保存失败');
-            if (result.project) S.selectedProject = result.project.id;
+            if (result.project && S.selectedProject!==result.project.id) {
+              S.selectedProject = result.project.id;
+              S.folderId = null;
+            }
             closeModal();
             toast('已保存','ok');
             await global.AppGo('rdq');
@@ -208,19 +264,19 @@
     title: '研发质量助手',
     sub: '',
     async render() {
-      const toolbar = '<div class="sqm-tabs">'+ledgerButton('AI 问答','rdqView',{view:'chat'})+
-        ledgerButton('研发台账','rdqView',{view:'ledger'})+'</div>';
-      return toolbar + (S.view==='ledger' ? await renderLedger() : await renderAi());
+      const toolbar = '<div class="sqm-tabs">'+[
+        ['library','研发项目及资料'],['chat','研发 AI 助手'],
+      ].map(([view,label])=>ledgerButton(label,'rdqView',{view},'sqm-tab'+(S.view===view?' on':''))).join('')+'</div>';
+      return toolbar + (S.view==='library' ? await renderProjectLibrary() : await renderAi());
     },
     mount() {
       const input = document.getElementById('rdqInput');
       if (!input) {
-        document.getElementById('rdqLedgerProject')?.addEventListener('change',(event) => {
-          S.selectedProject=event.target.value;
-          global.AppGo('rdq');
-        });
+        document.getElementById('rdqFileInput')?.addEventListener('change',uploadProjectFiles);
+        document.querySelector('.rdq-project-ledger')?.addEventListener('toggle',(event)=>{ S.ledgerOpen=event.target.open; });
         return;
       }
+      document.getElementById('rdqAiProject').addEventListener('change',(event)=>openProjectChat(event.target.value));
       input.addEventListener('input', () => { S.draft = input.value; });
       input.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
@@ -232,6 +288,36 @@
   };
 
   /* ==================== 动作 ==================== */
+  async function uploadProjectFiles(event) {
+    const projectId=S.selectedProject;
+    const result=await materials.upload(event.currentTarget,rdLibrary(projectId),S.folderId,
+      document.getElementById('rdqUploadStatus'));
+    if (!result) return;
+    if (global.State?.page==='rdq' && S.view==='library' && S.selectedProject===projectId) {
+      await global.AppGo('rdq');
+      const status=document.getElementById('rdqUploadStatus');
+      if (status) { status.textContent=result.text; return; }
+    }
+    toast(result.text,result.failed?'warn':'ok');
+  }
+  function openProjectChat(id) {
+    if (S.aiBusy) return toast('请等当前回复结束','warn');
+    if (S.aiProject!==id) {
+      resetChat();
+      S.aiProject=id;
+      S.aiSession='';
+    }
+    S.view='chat';
+    return global.AppGo('rdq');
+  }
+  function confirmMaterialDelete(kind, id, rows) {
+    const row=rows?.find((item)=>item.id===id);
+    if (!row) return;
+    modal({title:kind==='folders'?'删除空目录':'删除文件',body:'<p>'+esc(row.name)+'</p>',footer:
+      UIx.act('取消','__closeModal',{},'btn')+
+      ledgerButton('确认删除','rdqRemoveMaterial',{kind,id,projectId:S.selectedProject,parentId:row.parentId},'btn btn-primary')});
+  }
+
   async function firstProjectId() {
     try {
       const r = await API.get('/qip-real-workbench/api/rdq/projects');
@@ -262,7 +348,47 @@
   }
 
   const Actions = {
-    rdqView: ({view}) => { S.view=view==='ledger'?'ledger':'chat';return global.AppGo('rdq'); },
+    rdqView: ({view}) => { S.view=view==='chat'?'chat':'library';return global.AppGo('rdq'); },
+    rdqPickProject: ({id}) => {
+      if (id!==S.selectedProject) S.folderId=null;
+      S.selectedProject=id;
+      return global.AppGo('rdq');
+    },
+    rdqEditProject: ({id}) => editLedger({type:'project',id}),
+    rdqPickFolder: ({id}) => { S.folderId=id;return global.AppGo('rdq'); },
+    rdqAskProject: ({id}) => openProjectChat(id),
+    rdqChooseFiles: () => document.getElementById('rdqFileInput')?.click(),
+    rdqFolderForm: ({id}) => {
+      const projectId=S.selectedProject;
+      const parentId=S.folderId;
+      const row=S.library?.folders.find((folder)=>folder.id===id);
+      reviewForm(row?'重命名目录':'新建目录',
+        '<label class="qip-business-field">目录名称'+UIx.input('name',row?.name || '',{placeholder:'例如：设计评审'})+'</label>',
+        async ({name})=>{
+          const {folder}=await API.post(rdLibrary(projectId)+'/folders',{id,name,parentId});
+          if (S.selectedProject===projectId) S.folderId=folder.id;
+        });
+    },
+    rdqDescribeFile: ({id}) => {
+      const projectId=S.selectedProject;
+      const doc=S.library?.documents.find((file)=>file.id===id);
+      if (!doc) return;
+      reviewForm(doc.name,
+        '<label class="qip-business-field">文件说明'+UIx.input('description',doc.description,{type:'textarea'})+'</label>',
+        ({description})=>API.put(rdLibrary(projectId)+'/files/'+encodeURIComponent(id),{description}));
+    },
+    rdqDeleteFolder: ({id}) => confirmMaterialDelete('folders',id,S.library?.folders),
+    rdqDeleteFile: ({id}) => confirmMaterialDelete('files',id,S.library?.documents),
+    rdqRemoveMaterial: async ({projectId,kind,id,parentId},button) => {
+      button.disabled=true;
+      try {
+        await API.del(rdLibrary(projectId)+'/'+kind+'/'+encodeURIComponent(id));
+        if (kind==='folders' && S.selectedProject===projectId && S.folderId===id) S.folderId=parentId;
+        closeModal();
+        await global.AppGo('rdq');
+      } catch(error) { toast(error.message,'err'); }
+      finally { button.disabled=false; }
+    },
     rdqLedgerEdit: editLedger,
     rdqGate: async ({id,advance}) => {
       if (advance) {
@@ -279,8 +405,8 @@
       UIx.input('reviewNote','',{type:'textarea',placeholder:'填写复核结论或验证依据'}),
       fields=>API.post(rdBase+'/issue',{id,...fields,reviewed:true})),
     rdqAiReview: async (a) => {
-      const id = (a && a.id) || await firstProjectId();
-      if (!id) return toast('还没有研发项目，先在「今天 / 事项」里建一个课题', 'warn');
+      const id = a?.id || S.aiProject || await firstProjectId();
+      if (!id) return toast('请先在「研发项目及资料」新增项目', 'warn');
       aiModal('AI 正在评审阶段门…');
       try {
         const r = await API.post('/qip-real-workbench/api/rdq/ai/review', { id });
@@ -288,7 +414,7 @@
       } catch (e) { aiError(e.message); }
     },
     rdqAiDraft: async (a) => {
-      const pid = (a && a.id) || await firstProjectId();
+      const pid = a?.id || S.aiProject || await firstProjectId();
       aiModal('AI 正在起草…');
       try {
         const r = await API.post('/qip-real-workbench/api/rdq/ai/draft', { kind: (a && a.kind) || 'trial', projectId: pid });
@@ -300,7 +426,7 @@
         title: 'AI 生成 DFMEA 草案', width: 'normal',
         body: `<div class="sqm-note">填写产品 / 工序名称，AI 会给出 6 条常见失效与建议措施；结果可复制到会议纪要或用小质继续改。</div>
           <label class="sqm-field" style="margin-top:8px;"><span>产品 / 工序</span>${UIx.input('subject', '', { placeholder: '例：产品甲 外壳冲压+涂装' })}</label>`,
-        footer: UIx.act('生成', 'rdqAiDfmeaRun', { projectId: (a && a.projectId) || '' }, 'btn btn-primary') + UIx.act('取消', 'rdqClose', {}, 'btn'),
+        footer: UIx.act('生成', 'rdqAiDfmeaRun', { projectId: a?.projectId || S.aiProject }, 'btn btn-primary') + UIx.act('取消', 'rdqClose', {}, 'btn'),
       });
     },
     rdqAiDfmeaRun: async (a) => {
@@ -336,7 +462,7 @@
     rdqNewChat: () => { if (!S.aiBusy) { resetChat(); return global.AppGo('rdq'); } },
     rdqHistory: () => {
       if (S.aiBusy) return toast('请先结束当前回复','warn');
-      return global.AssistantHistory.open({mode:'rdq'},(row) => { loadHistory(row);return global.AppGo('rdq'); },
+      return global.AssistantHistory.open(historyScope(),(row) => { loadHistory(row);return global.AppGo('rdq'); },
         (id) => { if (id===S.aiSession) {resetChat();return global.AppGo('rdq');} });
     },
     rdqStop: () => { S.aiCtrl?.abort(); },
@@ -378,7 +504,7 @@
     S.draft = '';
     const input = document.getElementById('rdqInput');
     if (input) { input.value = ''; input.focus(); }
-    await deliverChat(message, (options) => API.answer('/qip-real-workbench/api/chat/stream', { mode:'rdq',text,sessionId:S.aiSession,history }, message, options));
+    await deliverChat(message, (options) => API.answer('/qip-real-workbench/api/chat/stream', { ...historyScope(),text,sessionId:S.aiSession,history }, message, options));
   }
 
   async function deliverChat(message, run) {

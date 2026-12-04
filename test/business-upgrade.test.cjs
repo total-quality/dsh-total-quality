@@ -929,6 +929,71 @@ test('import previews after the first business upload match deduplication', asyn
   fs.rmSync(dir,{force:true,recursive:true});
 });
 
+
+test('R&D and supplier material libraries keep defaults, ownership, backups and project-scoped chat',async(t)=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qip-project-materials-'));
+  const {call,stop,base}=await serve(t,dir);
+  t.after(async()=>{await stop();fs.rmSync(dir,{recursive:true,force:true});});
+  const post=(route,payload,status=200)=>call(route,{method:'POST',payload,status}).then(({body})=>body);
+  const get=(route)=>call(route).then(({body})=>body);
+  const a=(await post('rdq/project',{})).project;
+  const b=(await post('rdq/project',{})).project;
+  assert.deepEqual([a.name,b.name],['研发项目一','研发项目二']);
+  const custom=(await post('rdq/project',{name:'旧图纸替换项目'})).project;
+  assert.equal(custom.name,'旧图纸替换项目');
+  const next=await get('rdq/projects');
+  assert.equal(next.nextProjectName,'研发项目三');
+  const ap='rdq/library/'+encodeURIComponent(a.id);
+  const bp='rdq/library/'+encodeURIComponent(b.id);
+  const first=await get(ap);
+  assert.deepEqual(first.folders.map(row=>row.name),['综合资料']);
+  const root=first.defaultFolderId;
+  assert.equal((await get(ap)).defaultFolderId,root);
+  assert.notEqual((await get(bp)).defaultFolderId,root);
+  const top=(await post(ap+'/folders',{name:'图纸分类',parentId:''})).folder;
+  const sub=(await post(ap+'/folders',{name:'验证子目录',parentId:top.id})).folder;
+  assert.equal(sub.parentId,top.id);
+  assert.equal((await get(ap)).folders[0].id,root);
+  await post(bp+'/folders',{name:'拒绝跨项目',parentId:sub.id},404);
+  await call(ap+'/folders/'+root,{method:'DELETE',status:409});
+  const bytes=Buffer.from('同轴度预检指标小于0.05毫米，待复测。');
+  const file=(await post(ap+'/files?'+new URLSearchParams({name:'同轴度试验记录.txt',folder:sub.id}),bytes)).document;
+  assert.equal(file.folderId,sub.id);
+  assert.equal((await post(ap+'/files?'+new URLSearchParams({name:'同轴度试验记录.txt',folder:sub.id}),bytes)).duplicate,true);
+  assert((await call(ap+'/files/'+file.id,{binary:true})).body.equals(bytes));
+  await call(bp+'/files/'+file.id,{status:404});
+  const plain=(await post(bp+'/files?'+new URLSearchParams({name:'无关项目记录.txt'}),Buffer.from('独立项目'))).document;
+  assert.equal(plain.folderId,(await get(bp)).defaultFolderId);
+
+  const supplier=(await post('sqm/supplier',{name:'旧供应商档案'})).supplier;
+  const sp='sqm/library/'+encodeURIComponent(supplier.id);
+  const old=(await post(sp+'/folders',{name:'综合资料',parentId:''})).folder;
+  const vendor=await get(sp);
+  assert.equal(vendor.defaultFolderId,old.id);
+  assert.deepEqual(vendor.folders.map(row=>row.name),['综合资料']);
+
+  const chatId='rdq-'+randomUUID();
+  const question={mode:'rdq',projectId:a.id,text:'查找同轴度试验项目资料',sessionId:chatId};
+  const chat=await fetch(base+'chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(question)});
+  assert.equal(chat.status,200);
+  const events=(await chat.text()).split('\n').filter(line=>line.startsWith('data: {')).map(line=>JSON.parse(line.slice(6)));
+  const sources=events.find(event=>event.type==='sources')?.sources;
+  assert(sources?.some(source=>source.title==='同轴度试验记录.txt'));
+  assert(!sources.some(source=>source.title==='无关项目记录.txt'));
+  assert((await get('chats?'+new URLSearchParams({mode:'rdq',projectId:a.id}))).rows.some(row=>row.id===chatId));
+  assert(!(await get('chats?mode=rdq')).rows.some(row=>row.id===chatId));
+  await post('chat/stream',{...question,projectId:b.id},404);
+
+  const backup=await post('backups',{},201);
+  const archive=(await call('backups/'+backup.id,{binary:true})).body;
+  await call(ap+'/files/'+file.id,{method:'DELETE'});
+  const restore=await post('backups/restore/prepare',archive,201);
+  await post('backups/restore/'+restore.id,{confirm:'还原'});
+  assert.equal((await get(ap)).defaultFolderId,root);
+  assert((await call(ap+'/files/'+file.id,{binary:true})).body.equals(bytes));
+});
+
+
 test('8D advances only after approval of current D5 and RDQ reopens changed rejected trials for review', async(t)=>{
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'qip-scenario-states-'));
   const {call,stop} = await serve(t,dir);

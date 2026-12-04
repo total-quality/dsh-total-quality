@@ -1026,7 +1026,7 @@ function chatMatches(chat, query, includeWorkbench = false) {
   if (query.mode === 'quality-expert') return chat.mode === query.mode && chat.expert === (query.expert || '');
   if (query.mode === 'xiaozhi') return isXiaozhiChat(chat) ||
     includeWorkbench && (!chat.mode || chat.mode === 'workbench');
-  if (query.mode === 'rdq') return chat.mode === 'rdq';
+  if (query.mode === 'rdq') return chat.mode === 'rdq' && (chat.projectId || '') === (query.projectId || '');
   if (query.mode === 'supplier') return chat.mode === 'supplier' && chat.supplierId === (query.supplierId || '');
   return !isXiaozhiChat(chat) && !['quality-expert','rdq','supplier'].includes(chat.mode);
 }
@@ -1212,6 +1212,7 @@ route('POST', /^\/api\/chat\/stream$/, async (req, res) => {
   const allowBusiness = modelDataAllowed();
   if (req.employeeWorkbench && !xiaozhi) return sendJson(res, 403, { ok: false, error: '员工端请在小质侧栏提问' });
   const scope = {mode:xiaozhi ? 'xiaozhi' : body.mode === 'rdq' ? 'rdq' : 'workbench'};
+  if (scope.mode === 'rdq' && body.projectId) scope.projectId = requireRdProject(body.projectId).id;
   const selectedRevisionFile = xiaozhi && typeof body.revisionFileId === 'string' ? body.revisionFileId : undefined;
   const revise = !body.issueId && kbRevision.requested(body.text,selectedRevisionFile);
   if (revise && req.employeeWorkbench) return sendJson(res, 403, { ok: false, error: '知识库修订需要管理端权限' });
@@ -1263,6 +1264,7 @@ route('POST', /^\/api\/chat\/stream$/, async (req, res) => {
       send({type:'done',...publicAnswer(delivered),historyWarning});
       return;
     }
+    const projectSources = scope.mode === 'rdq' ? rdMaterialEvidence(request.query, scope.projectId, request.documents) : [];
     if (!allowBusiness) {
       const priority = xiaozhi && !req.employeeWorkbench && !body.issueId && request.priority
         ? readXiaozhiPriority() : null;
@@ -1270,7 +1272,7 @@ route('POST', /^\/api\/chat\/stream$/, async (req, res) => {
         /知识库|资料|附件|原文|文件中|文件里|检索|查找|查询|查看|引用|哪份|(?:依据|根据|对照|按|从).{0,18}(?:作业指导书|手册|检验规程|控制程序)/.test(request.query));
       const employee = req.employeeWorkbench && (selectedIssue || lookupFiles || request.liveOnly)
         ? await employeeEvidence(req,body.text,selectedIssue && [selectedIssue],{send,signal,history,request}) : null;
-      const refs = employee?.sources || priority?.sources ||
+      const refs = employee?.sources || priority?.sources || (projectSources.length ? projectSources : null) ||
         (xiaozhi && selectedIssue ? rootCauseEvidence(selectedIssue) :
           xiaozhi && lookupFiles ? searchXiaozhiKnowledge(request.query,{companyOnly:request.companyOnly}).slice(0,8) : []);
       const localSummary = priority ? qualityPriority.formatList(priority) :
@@ -1330,15 +1332,15 @@ route('POST', /^\/api\/chat\/stream$/, async (req, res) => {
       text: body.text, sessionId, settings: store.db.settings || {},
       history, signal, outputDir: OUTPUT_DIR,
       issueAnalysis,
-      retrievalRoute: xiaozhi ? request : undefined,
+      retrievalRoute: xiaozhi ? request : scope.mode === 'rdq' ? {...request, documents: request.documents || !!projectSources.length} : undefined,
       searchKnowledge: xiaozhi ? async (query) => {
         const shared = request.companyOnly ? [] : await remoteEvidence(req,query,signal,send);
         return [...shared,...searchXiaozhiKnowledge(query,{companyOnly:request.companyOnly})]
           .slice(0,8).map((row,i)=>({...row,ref:i+1}));
-      } : undefined,
+      } : scope.mode === 'rdq' ? () => projectSources : undefined,
       readPriority: xiaozhi ? readXiaozhiPriority : undefined,
     }, (event) => {
-      if (xiaozhi && event.type === 'sources') sources = event.sources;
+      if ((xiaozhi || scope.mode === 'rdq') && event.type === 'sources') sources = event.sources;
       send(event);
     });
     const historyWarning = (result.content || result.answerId) ? record?.(result,{sources,pendingIds:result.pending?.map((item) => item.id)}) : undefined;
@@ -2188,12 +2190,10 @@ route('POST', /^\/api\/data\/(?:demo|reset)$/, async (req, res) => {
   sendJson(res, 200, { ok: true, ...result });
 });
 function demoPlan() {
-  return demoData.preview(store.db, (id) => {
-    // Without access to the attachment catalog, retain suppliers conservatively.
-    if (!store.persist) return true;
-    const { folders, documents } = supplierFiles().list(id);
-    return folders.length > 0 || documents.length > 0;
-  }, identity.memberHasAccount);
+  return demoData.preview(store.db,
+    (id) => !store.persist || supplierFiles().hasMaterials(id),
+    identity.memberHasAccount,
+    (id) => !store.persist || supplierFiles().hasMaterials(rdLibraryKey(id)));
 }
 const demoCleanupMarker = () => 'demo-cleanup:' + currentScale();
 let demoCleanupEnabled = true;
@@ -3473,8 +3473,9 @@ function requireSupplier(id) {
 }
 route('GET', /^\/api\/sqm\/library\/([^/]+)$/, async (req, res, id) => {
   const s = requireSupplier(id);
-  const { folders, documents } = supplierFiles().list(s.id);
-  sendJson(res, 200, { ok: true, supplier: s, folders, documents });
+  const library = supplierFiles();
+  library.ensureGeneral(s.id);
+  sendJson(res, 200, { ok: true, supplier: s, ...library.list(s.id) });
 });
 route('POST', /^\/api\/sqm\/library\/([^/]+)\/folders$/, async (req, res, id) => {
   const body = await readJson(req);
@@ -4072,10 +4073,89 @@ route('GET', /^\/api\/rdq\/overview$/, async (req, res) => {
   sendJson(res, 200, Object.assign({ ok: true }, rdOverview()));
 });
 
+/* ---------------- 项目与资料 ---------------- */
+function rdNumberLabel(number) {
+  if (number >= 10000) return String(number);
+  const digits = '零一二三四五六七八九';
+  return String(number).split('').map((digit, index, values) =>
+    digit === '0' ? '零' : digits[Number(digit)] + ['','十','百','千'][values.length - index - 1])
+    .join('').replace(/零+/g, '零').replace(/零$/, '').replace(/^一十/, '十');
+}
+function nextRdName() {
+  const names = new Set(rdP().map(({name}) => name));
+  let number = Number(store.getSetting('rdqProjectNumber', 0)) || 0;
+  let name;
+  do { name = '研发项目' + rdNumberLabel(++number); } while (names.has(name));
+  return { name, number };
+}
+function rdLibraryKey(id) {
+  return 'rdq:' + id;
+}
+function requireRdProject(id) {
+  const project = rdFind(rdP(), id);
+  if (!project) notFound('研发项目不存在');
+  return project;
+}
+function rdMaterialEvidence(question, projectId, listFallback) {
+  if (!store.persist) return [];
+  const projects = projectId ? [requireRdProject(projectId)] : rdP();
+  if (!projects.length) return [];
+  const library = supplierFiles();
+  const documents = projects.flatMap((project) => library.documentsFor(rdLibraryKey(project.id)).map((file) => ({
+    title: file.name, folder: project.name, detail: project.name, kind: '研发项目资料',
+    url: '/qip-real-workbench/api/rdq/library/' + encodeURIComponent(project.id) + '/files/' + encodeURIComponent(file.id),
+    text: [file.description, file.text].filter(Boolean).join('\n'),
+  })));
+  return supplierLibrary.chooseEvidence(documents, question, 8, {matchOnly: !listFallback || !projectId})
+    .map((file, index) => ({...file, ref:index + 1}));
+}
+route('GET', /^\/api\/rdq\/library\/([^/]+)$/, async (req, res, id) => {
+  const project = requireRdProject(id);
+  const key = rdLibraryKey(project.id);
+  const library = supplierFiles();
+  library.ensureGeneral(key);
+  sendJson(res, 200, { ok: true, ...library.list(key) });
+});
+route('POST', /^\/api\/rdq\/library\/([^/]+)\/folders$/, async (req, res, id) => {
+  const body = await readJson(req);
+  const key = rdLibraryKey(requireRdProject(id).id);
+  const library = supplierFiles();
+  library.ensureGeneral(key);
+  sendJson(res, 200, { ok: true, folder:library.saveFolder(key, body) });
+});
+route('DELETE', /^\/api\/rdq\/library\/([^/]+)\/folders\/([^/]+)$/, async (req, res, id, folderId) => {
+  supplierFiles().removeFolder(rdLibraryKey(requireRdProject(id).id), folderId);
+  sendJson(res, 200, { ok: true });
+});
+route('POST', /^\/api\/rdq\/library\/([^/]+)\/files$/, async (req, res, id) => {
+  requireRdProject(id);
+  const query = qs(req);
+  const bytes = await readBody(req, supplierLibrary.MAX_FILE);
+  const key = rdLibraryKey(requireRdProject(id).id);
+  const library = supplierFiles();
+  const folder = query.folder ?? library.ensureGeneral(key);
+  const result = await library.upload(key, folder, query.name, bytes, () => requireRdProject(id));
+  sendJson(res, 200, { ok: true, ...result });
+});
+route('GET', /^\/api\/rdq\/library\/([^/]+)\/files\/([^/]+)$/, async (req, res, id, fileId) => {
+  const file = supplierFiles().document(rdLibraryKey(requireRdProject(id).id), fileId);
+  res.writeHead(200, qmsHeaders('application/octet-stream', file.name, file.bytes.length));
+  res.end(file.bytes);
+});
+route('PUT', /^\/api\/rdq\/library\/([^/]+)\/files\/([^/]+)$/, async (req, res, id, fileId) => {
+  const body = await readJson(req);
+  supplierFiles().describe(rdLibraryKey(requireRdProject(id).id), fileId, body.description);
+  sendJson(res, 200, { ok: true });
+});
+route('DELETE', /^\/api\/rdq\/library\/([^/]+)\/files\/([^/]+)$/, async (req, res, id, fileId) => {
+  supplierFiles().removeDocument(rdLibraryKey(requireRdProject(id).id), fileId);
+  sendJson(res, 200, { ok: true });
+});
+
 /* ---------------- 项目与阶段门 ---------------- */
 route('GET', /^\/api\/rdq\/projects$/, async (req, res) => {
   const rows = rdP().map((p) => Object.assign({}, p, { stats: rdProjectStat(p), risk: rdRiskTags(p) }));
-  sendJson(res, 200, { ok: true, rows });
+  sendJson(res, 200, { ok: true, rows, nextProjectName:nextRdName().name });
 });
 route('GET', /^\/api\/rdq\/project\/([^/]+)$/, async (req, res, id) => {
   const p = rdFind(rdP(), decodeURIComponent(id));
@@ -4094,7 +4174,8 @@ route('POST', /^\/api\/rdq\/project$/, async (req, res) => {
   const previous = b.id ? rdFind(rdP(),b.id) : null;
   if (b.id && !previous) return sendJson(res,404,{ok:false,error:'项目不存在'});
   const field = (key) => b[key] === undefined ? previous?.[key] || '' : String(b[key] || '').trim();
-  const name = field('name');
+  const generated = !previous && !field('name') ? nextRdName() : null;
+  const name = generated?.name || field('name');
   if (!name) return sendJson(res, 400, { ok: false, error: '请填写项目名称' });
   const now = new Date().toISOString();
   const startAt = b.startAt === undefined ? previous?.startAt || now : dataImport.parseDate(b.startAt);
@@ -4123,9 +4204,12 @@ route('POST', /^\/api\/rdq\/project$/, async (req, res) => {
       payload.completedAt = new Date().toISOString();
       payload.progress = 100;
     }
-    row = store.col(RD_P).insert(payload);
+    row = store.transaction(() => {
+      if (generated) store.setSetting('rdqProjectNumber', generated.number);
+      return store.col(RD_P).insert(payload);
+    });
   }
-  store.saveSync(true, true);
+  if (previous) store.saveSync(true, true);
   sendJson(res, 200, { ok: true, project: row });
 });
 route('POST', /^\/api\/rdq\/project\/gate$/, async (req, res) => {

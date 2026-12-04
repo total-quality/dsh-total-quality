@@ -9,11 +9,12 @@
   const { esc, card, day, input, readForm, toast, modal, closeModal, md } = UIx;
   const Pages = global.Pages = global.Pages || {};
   const API = global.API;
+  const materials = global.MaterialLibrary;
 
   /* ---------- 视图状态 ---------- */
   const S = global.Sqm = {
     tab: 'inspect',
-    openId: '', folderId: '', library: null, suppliers: [],
+    openId: '', folderId: null, library: null, suppliers: [],
     aiMsgs: [], aiDraft: '', aiSupplier: '', aiCtrl: null, aiSession:'', aiEditable:true,
   };
   const br = () => (UIx.brand ? UIx.brand() : '质量平台');
@@ -68,34 +69,20 @@
       <div class="footer-note">${esc(br())} · 来料检验</div>`;
   }
 
-  function directoryRow(item, selected, kind) {
-    const isSupplier = kind === 'supplier';
-    const pick = isSupplier ? 'sqmPickSupplier' : 'sqmPickFolder';
-    const edit = isSupplier ? 'sqmEditSupplier' : 'sqmFolderForm';
-    const remove = isSupplier ? 'sqmDeleteSupplier' : 'sqmDeleteFolder';
-    const editLabel = isSupplier ? '编辑供应商' : '重命名目录';
-    const removeLabel = isSupplier ? '删除供应商' : '删除目录';
-    const args = { id: item.id };
-    const name = button(item.name, pick, args, 'sqm-lib-item', {
-      title: item.name, 'aria-pressed': selected,
-    });
-    const actions = selected ? '<div class="sqm-directory-actions">'
-      + button('✎', edit, args, 'sqm-directory-action', { title: editLabel, 'aria-label': editLabel })
-      + button('×', remove, args, 'sqm-directory-action sqm-directory-delete', { title: removeLabel, 'aria-label': removeLabel })
-      + '</div>' : '';
-    return '<div class="sqm-directory-row' + (selected ? ' on' : '') + '">' + name + actions + '</div>';
-  }
-
   async function renderLibrary() {
     const response = await API.get(BASE + '/suppliers');
     const suppliers = response.rows || [];
-    S.openId = suppliers.some((s) => s.id === S.openId) ? S.openId : suppliers[0]?.id || '';
+    if (!suppliers.some((supplier)=>supplier.id===S.openId)) {
+      S.openId = suppliers[0]?.id || '';
+      S.folderId = null;
+    }
     const data = S.openId ? await API.get(libraryPath()) : null;
     S.library = data;
     const heading = head('供应商及资料', '按供应商归档资质、检验规范、审核与整改文件。');
     const footer = '<div class="footer-note">' + esc(br()) + ' · 供应商及资料</div>';
     const supplierRows = suppliers.map((supplier) =>
-      '<li>' + directoryRow(supplier, supplier.id === S.openId, 'supplier') + '</li>').join('');
+      '<li>' + materials.directoryRow(supplier,supplier.id===S.openId,'sqmPickSupplier','sqmEditSupplier','sqmDeleteSupplier',
+        {edit:'编辑供应商',remove:'删除供应商'}) + '</li>').join('');
     const supplierPane = `<section class="sqm-lib-pane" aria-label="供应商">
       <header><b>供应商</b><div class="sqm-lib-actions"><span>${suppliers.length} 家</span>
         ${button('新增供应商', 'sqmNew', {}, 'btn btn-primary')}</div></header>
@@ -103,54 +90,10 @@
     </section>`;
     if (!data) return heading + tabBar() + '<div class="sqm-library">' + supplierPane + '</div>' + footer;
 
-    const folders = new Map(data.folders.map((folder) => [folder.id, folder]));
-    if (!folders.has(S.folderId)) S.folderId = '';
-    const trail = [];
-    for (let f = folders.get(S.folderId); f; f = folders.get(f.parentId)) trail.unshift(f);
-    const folderTrail = [{ id: '', name: '全部目录' }, ...trail];
-    const active = trail.at(-1);
-    const currentLevel = data.folders.filter((f) => f.parentId === (active?.parentId || ''));
-    const children = active ? data.folders.filter((f) => f.parentId === active.id) : [];
-    const folderList = currentLevel.map((folder) => {
-      const selected = folder.id === S.folderId;
-      const subfolders = selected && children.length ? '<ul class="sqm-folder-children">'
-        + children.map((child) => '<li>' + directoryRow(child, false, 'folder') + '</li>').join('') + '</ul>' : '';
-      return '<li>' + directoryRow(folder, selected, 'folder') + subfolders + '</li>';
-    }).join('') || '<li class="sqm-empty">没有子目录</li>';
-    const documents = data.documents.filter((d) => d.folderId === S.folderId);
-    const indexedCount = data.documents.filter((d) => d.indexStatus !== 'metadata' || d.description).length;
-    const fileList = documents.length ? documents.map((d) => {
-      const status = d.indexStatus === 'indexed' ? '正文可检索'
-        : d.indexStatus === 'partial' ? '前段正文可检索'
-        : d.description ? '文件名与说明可检索' : '仅文件名可检索';
-      return `<li class="sqm-file-row"><div><b>${esc(d.name)}</b><small>${esc(day(d.createdAt))} · ${esc(fileSize(d.size))} · ${status}</small></div>
-        <div class="sqm-lib-actions"><a class="btn" href="${esc(libraryPath() + '/files/' + d.id)}" download>下载</a>
-        ${button(d.description ? '编辑说明' : '添加说明', 'sqmDescribeFile', { id: d.id })}
-        ${button('删除', 'sqmDeleteFile', { id: d.id })}</div></li>`;
-    }).join('') : '<li class="sqm-empty">当前目录还没有文件，可以直接上传。</li>';
-
-    return `${heading}${tabBar()}
-      <div class="sqm-library">
-        ${supplierPane}
-        <section class="sqm-lib-pane" aria-label="资料目录">
-          <header><b>资料目录</b>${button('新建目录', 'sqmFolderForm')}</header>
-          <nav class="sqm-breadcrumb" aria-label="目录路径">${folderTrail.map((f) =>
-            button(f.name, 'sqmPickFolder', { id: f.id }, 'sqm-folder-link')).join('<span aria-hidden="true">/</span>')}</nav>
-          <ul class="sqm-lib-list" id="sqmFolders">${folderList}</ul>
-        </section>
-        <section class="sqm-lib-pane" aria-label="供应商文件">
-          <header><div><b>${esc(data.supplier.name)}</b><small>${esc(active?.name || '根目录')} · ${data.documents.length} 份文件 · ${indexedCount} 份有可检索内容</small></div>
-            <div class="sqm-lib-actions">${button('问助手', 'sqmAskSupplier', { id: S.openId })}
-            ${button('上传文件', 'sqmChooseFiles', {}, 'btn btn-primary')}</div></header>
-          <input type="file" id="sqmFileInput" multiple hidden>
-          <p id="sqmUploadStatus" class="sqm-upload-status" role="status"></p>
-          <ul class="sqm-lib-list">${fileList}</ul>
-        </section>
-      </div>
-      ${footer}`;
-  }
-  function fileSize(bytes) {
-    return bytes >= 1024 ** 2 ? (bytes / 1024 ** 2).toFixed(1) + ' MB' : Math.max(1, Math.ceil(bytes / 1024)) + ' KB';
+    S.folderId = materials.selectedFolder(data,S.folderId);
+    return `${heading}${tabBar()}<div class="sqm-library">${supplierPane}
+      ${materials.panes(data,{prefix:'sqm',path:libraryPath(),folderId:S.folderId,ownerName:data.supplier.name,
+        fileLabel:'供应商文件',ask:button('问助手','sqmAskSupplier',{id:S.openId})})}</div>${footer}`;
   }
 
   const AI_SUG = [
@@ -294,39 +237,14 @@
   }
 
   async function uploadFiles(event) {
-    const picker = event.currentTarget;
-    const files = Array.from(picker.files || []);
-    if (!files.length) return;
-    const scope = { supplier: S.openId, folder: S.folderId };
-    const uri = libraryPath(scope.supplier) + '/files?';
-    const status = document.getElementById('sqmUploadStatus');
-    let saved = 0;
-    let duplicate = 0;
-    let filenameOnly = 0;
-    const errors = [];
-    for (const [i, file] of files.entries()) {
-      status.textContent = '上传 ' + (i + 1) + ' / ' + files.length + ' · ' + file.name;
-      try {
-        if (file.size > 48 * 1024 ** 2) throw new Error('超过 48 MB');
-        const query = new URLSearchParams({ folder: scope.folder, name: file.name });
-        const response = await fetch(uri + query, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
-        const result = await response.json();
-        if (!response.ok || !result.ok) throw new Error(result.error || '上传失败');
-        if (result.duplicate) duplicate++;
-        else {
-          saved++;
-          if (result.document.indexStatus === 'metadata') filenameOnly++;
-        }
-      } catch (error) { errors.push(file.name + '（' + error.message + '）'); }
-    }
-    picker.value = '';
-    const summary = '已上传 ' + saved + ' 份' + (duplicate ? '，已跳过 ' + duplicate + ' 份重复文件' : '')
-      + (filenameOnly ? '，' + filenameOnly + ' 份仅检索文件名，可补充说明' : '');
+    const supplier=S.openId;
+    const result=await materials.upload(event.currentTarget,libraryPath(supplier),S.folderId,
+      document.getElementById('sqmUploadStatus'));
+    if (!result) return;
     await rerender();
-    if (global.State?.page === 'sqm' && S.tab === 'library' && S.openId === scope.supplier) {
-      const output = document.getElementById('sqmUploadStatus');
-      if (output) output.textContent = summary + (errors.length ? '。失败：' + errors.join('；') : '。');
-    } else toast(summary + (errors.length ? '，' + errors.length + ' 份失败' : ''), errors.length ? 'warn' : 'ok');
+    const output = S.tab==='library' && S.openId===supplier && document.getElementById('sqmUploadStatus');
+    if (output) output.textContent=result.text;
+    else toast(result.text,result.failed?'warn':'ok');
   }
   function scrollChat() {
     const log = document.getElementById('sqmMsgs');
@@ -348,7 +266,7 @@
       element.disabled = true;
       try {
         await API.del(BASE + '/supplier/' + encodeURIComponent(id));
-        if (S.openId === id) { S.openId = ''; S.folderId = ''; }
+        if (S.openId === id) { S.openId = ''; S.folderId = null; }
         if (S.aiSupplier === id) {
           S.aiCtrl?.abort();
           S.aiCtrl = null;
@@ -361,8 +279,8 @@
       finally { element.disabled = false; }
     },
     sqmPickSupplier: ({ id }, element) => {
+      if (S.openId !== id) S.folderId = null;
       S.openId = id;
-      S.folderId = '';
       return showDirectorySelection('sqmSuppliers', element);
     },
     sqmPickFolder: ({ id }, element) => {
@@ -434,7 +352,7 @@
         closeModal();
         toast('已保存供应商');
         if (S.tab === 'library') {
-          if (S.openId !== r.supplier.id) S.folderId = '';
+          if (S.openId !== r.supplier.id) S.folderId = null;
           S.openId = r.supplier.id;
         }
         rerender();
