@@ -30,7 +30,7 @@
   padding: 35px 0;
 }
 .qip-dsh-copy { min-width: 0; }
-.qip-dsh-copy .qip-brand-lockup { mix-blend-mode: multiply; gap: 11px; margin-bottom: clamp(14px, 2vw, 27px); }
+.qip-dsh-copy .qip-brand-lockup { mix-blend-mode: multiply; gap: 5px; margin-bottom: clamp(14px, 2vw, 27px); }
 .qip-dsh-copy .qip-quanzhi-logo { width: 67px; height: 31px; }
 .qip-dsh-copy .qip-brand-name { font-size: clamp(13px, 1.32vw, 21px); }
 .qip-dsh-copy h1 {
