@@ -2577,7 +2577,10 @@ function qmsSaveDocs(list) {
 }
 const qmsTemplates = createTemplateLibrary(path.join(DATA_DIR, 'qms-templates'),enterpriseLibrary);
 const qmsJobs = createJobs(path.join(DATA_DIR, 'qms-runs'), qmsSurveyData, qmsTemplates, publishQmsDocs, qmsTrashState,
-  () => runtime.model && runtime.llm);
+  () => {
+    if (!modelDataAllowed()) throw Object.assign(new Error('请在「帮助 → 系统设置 → 模型数据权限」允许模型处理企业数据后再生成体系文件。'), { status: 403 });
+    return runtime.model && runtime.llm;
+  });
 function qmsTrashState() {
   return store.getSetting('qmsTrash', {});
 }

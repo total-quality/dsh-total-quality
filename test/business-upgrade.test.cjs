@@ -805,6 +805,10 @@ test('generated manuals and procedures stay out of knowledge search and remain a
     })).body.document);
   }
   await call('qms/survey',{method:'POST',payload:{survey:{certs:['IATF16949'],products:'试用轴套',documentPrefix:'QA'}}});
+  await call('settings/model-data',{method:'PUT',payload:{mode:'local'}});
+  const blocked=await call('qms/jobs',{method:'POST',payload:{type:'manual',family:'AAA'},status:403});
+  assert.match(blocked.body.error,/模型数据权限/);
+  await call('settings/model-data',{method:'PUT',payload:{mode:'approved',confirm:'允许模型处理'}});
   const drafts=[];
   for(const [type] of plan){
     const {job}=(await call('qms/jobs',{method:'POST',payload:{type,family:'AAA'},status:202})).body;
