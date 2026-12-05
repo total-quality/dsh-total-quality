@@ -8,7 +8,8 @@ const supportedFields = {
   公司名称: 'company', 覆盖产品: 'products', 组织地址: 'addr', 主要工序: 'processFlow',
   最高管理者: 'gm', 管理者代表: 'mgmtRep', 公司宗旨: 'mission', 质量方针: 'policy', 质量目标: 'objective',
   认证依据: 'certification', 文件编号: 'code', 草稿版本: 'version', 归口部门: 'department', 部门负责人: 'owner',
-  发布日期: 'date', 实施日期: 'date', 生效日期: 'date', 编制日期: 'date', 审核日期: 'date', 批准日期: 'date',
+  发布日期: 'date', 实施日期: 'effectiveDate', 生效日期: 'effectiveDate', 拟生效日期: 'effectiveDate',
+  编制日期: 'date', 审核日期: 'date', 批准日期: 'date',
   计划取证日期: 'certDate', 一阶段审核日期: 'phase1Date', 正式审核日期: 'auditDate',
   编制人: 'documentAuthor', 审核人: 'documentReviewer', 批准人: 'documentApprover',
 };
@@ -108,15 +109,21 @@ function documentDate(survey, family, kind, today = localToday()) {
   // 8009 手册接口和程序文件生成脚本的非 IATF 规则不同。
   const usePhase1 = phase1 && (iatf || procedure || !cert);
   const value = usePhase1 ? phase1 : cert;
-  if (!value && !procedure) return { date: '', basis: '请补充计划取证日期或一阶段审核日期。' };
+  const explicit = kind === 'manual' && isCalendarDay(survey.manualEffectiveDate) ? survey.manualEffectiveDate : '';
+  const [effectiveYear,effectiveMonth,effectiveDay] = explicit.split('-').map(Number);
+  const effective = explicit ? { effectiveDate: `${effectiveYear}年${effectiveMonth}月${effectiveDay}日`,
+    effectiveBasis: '体系调研的拟生效日期' } : {};
+  if (!value && !procedure) return { date: '', basis: '请补充计划取证日期或一阶段审核日期。', ...effective };
   const months = iatf ? (usePhase1 ? 15 : 18) : procedure ? (usePhase1 ? 4 : 5) : 6;
   const [year, month, day] = (value || today).split('-').map(Number);
   const first = new Date(Date.UTC(year, month - 1 - (value ? months : 0), 1));
   const adjusted = Math.min(day, new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate());
   const date = first.getUTCFullYear() + '年' + (first.getUTCMonth() + 1) + '月' + adjusted + '日';
   return { date, basis: value ? (usePhase1 ? '一阶段审核日期' : '计划取证日期') + '往前推 ' + months + ' 个月'
-    : '两项认证计划日期均无完整日期，采用生成当天' };
+    : '两项认证计划日期均无完整日期，采用生成当天', ...effective };
 }
+
+const dateText = /(?:\d{4}\s*)?年\s*(?:\d{1,2}\s*)?月\s*(?:\d{1,2}\s*)?日|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/;
 
 function templateEdits(plain, values) {
   const result = [];
@@ -137,10 +144,15 @@ function templateEdits(plain, values) {
   add(/本手册适用于公司产品/g, 'products', (value) => '本手册适用于' + (values.company ? values.company + '的' : '') + value);
   add(/任命[ \u3000]{2,}为/g, 'mgmtRep', (value) => '任命 ' + value + ' 为');
   add(/位于[ \u3000]{3,}的所有/g, 'addr', (value) => '位于' + value + '的所有');
-  add(/(?<=^\s*(?:制定|制订|编制|公布|发布|生效|实施|审查|审核|批准)日期\s*[:：]?\s*)(?:年\s*月\s*日|\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日|\d{4}[-/.]\d{1,2}[-/.]\d{1,2})(?=\s*$)/g, 'date', (value) => value);
-  add(/^\s*(?:制定|制订|编制|公布|发布|生效|实施)日期\s*[:：]\s*$/g, 'date', (value,match) => match[0]+value);
+  for (const [labels,field] of [['制定|制订|编制|公布|发布|审查|审核|批准','date'],['拟生效|生效|实施','effectiveDate']]) {
+    add(new RegExp('(?<=^\\s*(?:'+labels+')日期\\s*[:：]?\\s*)(?:'+dateText.source+')(?=\\s*$)','g'), field, (value) => value);
+    add(new RegExp('^\\s*(?:'+labels+')日期\\s*[:：]\\s*$','g'), field, (value,match) => match[0]+value);
+  }
+  const implementation = values.kind === 'manual' &&
+    /^\s*(?:本《质量手册》|本手册|本质量手册)\s*(?:从|自|于).{0,55}(?:实施|生效|执行)[。.]?\s*$/.test(plain);
   add(/(?:[ \u3000]*年[ \u3000]+月[ \u3000]+日)(?=起?发布|发布实施)/g, 'date', (value) => value);
-  add(/年[ \u3000]+月[ \u3000]+日(?=起正式实施)/g, 'date', (value) => value);
+  if (implementation) add(new RegExp(dateText.source,'g'), 'effectiveDate', (value) => value);
+  else add(/年[ \u3000]+月[ \u3000]+日(?=起正式实施)/g, 'date', (value) => value);
   if (values.kind !== 'procedure') add(/(?<=^[ \u3000]+)年[ \u3000]+月[ \u3000]+日(?=[ \u3000]*$)/g, 'date', (value) => value);
   add(/^编\s*制\s*[:：]\s*(?:文件编写小组)?\s*$/g, 'documentAuthor', (value) => '编制：' + value);
   add(/^审\s*核\s*[:：]\s*$/g, 'documentReviewer', (value) => '审核：' + value);
@@ -168,6 +180,15 @@ function manualSlots(paragraphs, texts, values, hasCompanyHeader) {
   const title = texts.findIndex((text, index) =>
     heading(text) === '质量方针和质量目标' && heading(texts[index + 1] || '') === '质量方针');
   if (title >= 0 && values.policy && texts[title + 2]?.trim()) put(title + 2, 'policy', values.policy);
+  if (values.effectiveDate) {
+    const dateSlot = new RegExp('^\\s*(?:'+dateText.source+')\\s*$');
+    for (let index = 1; index < Math.min(texts.length,45); index++) {
+      if (/^\s*(?:拟生效|生效|实施)日期\s*[:：]?\s*$/.test(texts[index-1]) && dateSlot.test(texts[index])) {
+        put(index-1, 'effectiveDate', texts[index-1]);
+        put(index, 'effectiveDate', values.effectiveDate);
+      }
+    }
+  }
 
   return slots;
 }
@@ -198,6 +219,7 @@ function procedureSlots(paragraphs, texts, date) {
 function adapt(parts, values) {
   values = {
     ...values,
+    effectiveDate: values.effectiveDate || values.date,
     documentAuthor: (values.kind === 'manual' && values.manualAuthor) || values.certOffice,
     documentReviewer: (values.kind === 'manual' && values.manualReviewer) || values.mgmtRep,
     documentApprover: (values.kind === 'manual' && values.manualApprover) || values.gm,

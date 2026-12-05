@@ -43,7 +43,7 @@
         (d.reviewItems?.length && d.source !== 'partial' ? ' '+tag('待核对','orange') : ''),
       d.version ? '草稿 ' + d.version : dt(d.createdAt),
       `<div class="qms-file-actions">${act('预览', 'qmsDoc', { id: d.id }, 'btn btn-sm')}${
-        download(d.source==='reference' ? '下载参考原件' : d.format==='xlsx' ? 'Excel 草稿' : 'Word 草稿',
+        download(d.source==='reference' ? '下载参考原件' : d.format==='xlsx' ? 'Excel 草稿' : 'Word 下载',
           qmsApi + '/doc/' + encodeURIComponent(d.id) + '/' + (d.format || 'docx'))}${
         d.template ? '' : download('Markdown', qmsApi + '/doc/' + encodeURIComponent(d.id) + '/md')}${
         isLegacy ? '' : act('删除', 'qmsDeleteDraft', { type, kind: 'doc', id: d.id, title: d.title }, 'btn btn-sm qms-remove')}</div>`,
@@ -165,6 +165,7 @@
           ${ready && !status.templateIssue && status.documentDate ? `<div class="dm-note qms-notice">${status.documentDate.date
             ? '本次文件日期 ' + esc(status.documentDate.date) + '（' + esc(status.documentDate.basis) + '）'
             : esc(status.documentDate.basis)}</div>` : ''}
+          ${ready && !status.templateIssue && status.documentDate?.effectiveDate ? `<div class="dm-note qms-notice">拟生效日期 ${esc(status.documentDate.effectiveDate)}（${esc(status.documentDate.effectiveBasis)}）</div>` : ''}
           ${ready && status.review.length ? `<div class="dm-note qms-notice">调研待补项：${esc(status.review.join('、'))}。${act('补充调研', 'goto', { page: 'qmsSurvey' }, 'btn btn-sm')}</div>` : ''}
           <div id="qmsJobPanel">${jobProgress(status.job)}</div>
           ${docsCard(type, docs.rows, status.versions)}

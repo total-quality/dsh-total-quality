@@ -167,7 +167,7 @@ function createJobs(root, getSurvey, library, publish, getTrash = () => ({}), ge
       }
       job.done = docs.length;
       const mappings = library.mapDepartments(survey);
-      const { date, basis } = word.documentDate(survey, job.family?.code, job.type);
+      const { date, basis, effectiveDate, effectiveBasis } = word.documentDate(survey, job.family?.code, job.type);
       job.current = '正在核对企业名称、体系和文件编号';
       save(job);
       const prefix = await companyPrefix(llm,survey,signal);
@@ -186,7 +186,7 @@ function createJobs(root, getSurvey, library, publish, getTrash = () => ({}), ge
         const isWord = item.outputFormat === 'docx';
         const departmentMap = { ...mappings };
         if (item.sourceDepartment && item.department.name) departmentMap[item.sourceDepartment] = item.department.name;
-        const values = { ...survey, kind:job.type, date, certification:job.family?.label,
+        const values = { ...survey, kind:job.type, date, effectiveDate, certification:job.family?.label,
           department:item.department.name, owner:item.department.owner, departmentMap };
         let parts, prefilled = { count:0, unresolved:[], fields:[] };
         if (isWord) {
@@ -198,7 +198,7 @@ function createJobs(root, getSurvey, library, publish, getTrash = () => ({}), ge
         try {
           compiled = await compile(llm,facts,{
             title:item.title, kind:job.type, format:item.outputFormat, certification:job.family?.label,
-            department:item.department.name, departmentOwner:item.department.owner, departmentMap, date, dateBasis:basis, prefix,
+            department:item.department.name, departmentOwner:item.department.owner, departmentMap, date, dateBasis:basis, effectiveDate, prefix,
             manualContext, ...(relatedProcedures.length ? {relatedProcedures} : {}),
           },template.units,workSignal,progress);
         } catch (cause) {
@@ -222,6 +222,7 @@ function createJobs(root, getSurvey, library, publish, getTrash = () => ({}), ge
         if (!compiled.complete) review.push('部分原文未完成模型检查或校验。已保留通过校验的修改，具体位置见文件预览。');
         if (date) review.push('本次计算的文件日期为 ' + date + '（' + basis + '）。');
         else review.push(basis);
+        if (effectiveDate) review.push('手册拟生效日期为 ' + effectiveDate + '（' + effectiveBasis + '）。');
         if (!prefix) review.push('未能确认文件编号前缀，请核对各处文件编号。');
         if (item.format === 'doc') review.push('模板源为旧版 Word 文件，使用其转换版作原位编辑。');
         if (compiled.unresolved.length) review.push('以下内容仍需核对：' + compiled.unresolved.join('、') + '。');

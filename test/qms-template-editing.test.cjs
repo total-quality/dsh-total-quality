@@ -399,6 +399,54 @@ test('8009 date offsets and override for a survey-supplied file prefix', async (
   assert.equal(await companyPrefix(null,{documentPrefix:'ab'},null),'AB');
 });
 
+test('bundled IATF manual preserves matrix keys and uses the survey implementation date', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const manifest = require('../resources/qms-templates/manifest.json');
+  const manual = manifest.find(item => item.family === 'AAA' && item.category === 'manual');
+  const { readTemplate } = require('../src/lib/qms-word');
+  const original = readTemplate(fs.readFileSync(path.join(__dirname,'../resources/qms-templates',manual.id+'.docx')));
+  const survey = {
+    phase1Date:'2027-01-15',manualEffectiveDate:'2026-11-26',design:'无',
+    objective:'成品一次交验合格率≥98%，质量部每月统计。订单准时交付率≥98%，生产部每月统计。',
+  };
+  const dates = documentDate(survey,'AAA','manual');
+  assert.equal(dates.date,'2025年10月15日');
+  assert.equal(dates.effectiveDate,'2026年11月26日');
+  assert.equal(documentDate(survey,'AAA','procedure').effectiveDate,undefined);
+  assert.equal(documentDate({manualEffectiveDate:'2026-02-30'},'AAA','manual').effectiveDate,undefined);
+  const parts = readTemplate(adapt(original,{...survey,...dates,kind:'manual'}).bytes);
+  const template = editor.wordTemplate(parts);
+  const cover = template.units.find(unit => unit.text.trim().startsWith('制定日期'));
+  const implementation = template.units.find(unit => unit.text.includes('起正式实施'));
+  assert.match(cover.text,/2025年10月15日/);
+  assert.match(implementation.text,/2026年11月26日/);
+  const matrixKey = template.units.find(unit => unit.text.trim()==='C4' && unit.context.includes('IATF16949'));
+  const releaseRow = template.units.filter(unit => unit.context.includes('交货合格率') && /^(?:12|S7)$/.test(unit.text.trim()));
+  assert.equal(releaseRow.length,2);
+  const replacements = new Map([
+    [matrixKey.id,'设计开发'], [releaseRow.find(unit=>unit.text.trim()==='12').id,'13'],
+    [releaseRow.find(unit=>unit.text.trim()==='S7').id,'S8'],
+    [implementation.id,'本《质量手册》从2025年10月15日起正式实施。'],
+  ]);
+  const model = {async complete({user}) {
+    const locations = JSON.parse(user).locations;
+    return response(locations.filter(unit=>replacements.has(unit.id))
+      .map(unit=>({id:unit.id,new_text:replacements.get(unit.id)})));
+  }};
+  const plan = await compile(model,survey,{...dates,kind:'manual',format:'docx',certification:'IATF 16949'},template.units,
+    new AbortController().signal);
+  for (const id of replacements.keys()) assert(!plan.edits.has(id));
+  assert(!plan.unresolved.some(item=>item.startsWith('质量目标的适用对象')));
+  const result=editor.applyEdits(parts,template,plan.edits,{manual:true});
+  editor.validateSectionStructure(template,result);
+  const updated=editor.wordTemplate(readTemplate(result));
+  for (const unit of [matrixKey,...releaseRow,implementation]) {
+    assert.equal(updated.units.find(row=>row.label===unit.label).text,unit.text);
+  }
+  assert(updated.units.some(unit=>unit.text.trim()==='C2 制造过程设计'));
+});
+
 test('cover approval roles are filled from survey even when model skips empty cells', async () => {
   const body = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
     '<w:tbl><w:tr>'+['制 订','审 核','核 准'].map(role=>'<w:tc>'+para(role)+'</w:tc>').join('')+'</w:tr>' +

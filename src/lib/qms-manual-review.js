@@ -13,6 +13,14 @@ const c2Design = /\bC2\s*(?:产品)?设计(?:与|和|及)?开发(?:管理|控制
 const designLabel = /^\s*(?:产品)?设计(?:与|和|及)?开发(?:管理|控制)?过程\s*$/;
 const processName = '制造过程设计';
 
+function hasProcessKey(unit) {
+  if (unit.kind !== '表格') return false;
+  const text = normalize(unit.text);
+  if (/^[CMS]\d+$/i.test(text)) return true;
+  const cells = (unit.context || '').split('|').map(normalize);
+  return /^\d+$/.test(text) && text === cells[0] && /^[CMS]\d+$/i.test(cells[1] || '');
+}
+
 function hasProcessName(unit) {
   return processLabel.test(unit.text) || processList.test(unit.text) ||
     unit.kind === '表格' && /(?:^|\|)\s*C2\s*\|/.test(unit.context || '') && designLabel.test(unit.text);
@@ -44,7 +52,7 @@ function goalItems(input) {
 function qualifyTarget(text) {
   const meta = [];
   const cadence = /每(?:批|日|周|月|季|半?年)|(?:日|周|月|季|年度|半年)(?:度|统计|汇总|考核|评审)|按(?:批次|日|周|月|季|半年|年)|(?:年内|年度|季度|月度)\s*[一二三四五六七八九十\d]+\s*次/;
-  const ownership = /由[^，。；]{1,40}(?:负责|统计|汇总|复核|跟踪|考核|组织|记录|执行)|(?:责任部门|责任人|负责部门|统计部门|统计人)\s*[:：]?\s*\S/;
+  const ownership = /由[^，。；]{1,40}(?:负责|统计|汇总|复核|跟踪|考核|组织|记录|执行)|(?:责任部门|责任人|负责部门|统计部门|统计人)\s*[:：]?\s*\S|(?:部|科|组|班|中心|车间)(?:每(?:批|日|周|月|季|半?年))?(?:统计|汇总|复核|考核)/;
   if (/管理评审|内部审核/.test(text) && !qualityTerms.test(text)) {
     if (!cadence.test(text)) meta.push('执行周期');
     if (!ownership.test(text)) meta.push('责任部门');
@@ -182,4 +190,4 @@ function reviewManual(units, edits, facts, {date, certification}) {
   return unresolved;
 }
 
-module.exports = { reviewManual, hasProcessName };
+module.exports = { reviewManual, hasProcessName, hasProcessKey };

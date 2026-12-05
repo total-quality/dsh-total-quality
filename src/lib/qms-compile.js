@@ -2,7 +2,7 @@
 
 const { isLimit } = require('./chat-answer');
 const { modelProblem } = require('./model-error');
-const { reviewManual, hasProcessName } = require('./qms-manual-review');
+const { reviewManual, hasProcessName, hasProcessKey } = require('./qms-manual-review');
 const { reviewProcedure, procedureReferences, referenceKey } = require('./qms-procedure-review');
 const { headingRole } = require('./qms-template-editor');
 
@@ -125,18 +125,16 @@ function overviewBatches(units, size, document) {
     if (isManual && manualRole === 'profile') unit.protected = '由已确认的企业概况字段写入';
     if (isManual && manualRole === 'goal') unit.protected = '由企业质量目标与统计口径写入';
     if (isManual && manualRole === 'managerSignature') unit.protected = '由调研填写签名';
-    if (isManual && hasProcessName({kind,text,context})) unit.protected = '由模板维护过程编号及名称';
+    if (isManual && (hasProcessKey(unit) || hasProcessName(unit))) unit.protected = '保留模板过程代码、序号及名称';
     if (controlField) unit.protected = '保留受控文件日期及版次栏位';
     if (joinedContinuation) unit.protected = '本段是已并入上一段的原文断句';
     if (sectionTitle) unit.protected = '原章节标题，保留此位置';
     if (sectionPrefix) unit.sectionPrefix = sectionPrefix;
-    if (document.date) {
-      const date=normalize(document.date);
-      const normalized=normalize(text);
-      if (normalized===date || normalized.includes(date) &&
-          /^\s*(?:本《质量手册》|本手册|本程序(?:文件)?)\s*(?:从|自|于).{0,45}(?:正式)?(?:实施|生效|执行)[。.]?\s*$/.test(text)) {
-        unit.protected = '实施声明及签署落款日期由体系日期规则填入';
-      }
+    const normalized=normalize(text);
+    const statement=/^\s*(?:本《质量手册》|本手册|本质量手册|本程序(?:文件)?)\s*(?:从|自|于).{0,55}(?:实施|生效|执行)[。.]?\s*$/.test(text);
+    if ((document.date && normalized===normalize(document.date)) ||
+        (statement && (isManual || document.date && normalized.includes(normalize(document.date))))) {
+      unit.protected = '实施声明及签署落款日期由体系日期规则填入';
     }
     if (document.kind === 'procedure' && (flowChart || flowTitle)) unit.protected = '保留模板流程图的节点、分支及栏目';
     const length = JSON.stringify(unit).length;
@@ -340,7 +338,8 @@ async function compile(llm, facts, document, units, signal, progress = () => {})
     const edited=edits.get(unit.id);
     if (edited===undefined) continue;
     const adjustedC2=isManual && unit.processSection==='C2' && /^\s*C2\s*制造过程设计\s*$/.test(edited);
-    if (unit.sectionTitle && !adjustedC2 || unit.sectionPrefix && !edited.trimStart().startsWith(unit.sectionPrefix)) {
+    if (isManual && hasProcessKey(unit) || unit.sectionTitle && !adjustedC2 ||
+        unit.sectionPrefix && !edited.trimStart().startsWith(unit.sectionPrefix)) {
       edits.delete(unit.id);
     }
   }
