@@ -171,7 +171,7 @@
           <div class="grid g2-1">
             <div>${summaryCard(survey.survey)}</div>
             <div>${card(manual ? '本次手册原件' : '本次程序原件', status.plan.length ? status.plan.length + ' 份' + (status.family ? ' · ' + status.family.label : '') : '',
-              status.plan.length ? '<ul class="qms-list qms-plan">' + status.plan.map((item) =>
+              status.plan.length && status.plan.every(item => !item.folderId) ? '<p>本次使用所选体系的平台模板。上传适用的企业原件后，将优先使用企业原件。</p>' : status.plan.length ? '<ul class="qms-list qms-plan">' + status.plan.map((item) =>
                 `<li>${esc(item.filename)}${item.revision ? ' · '+esc(item.revision) : ''}${item.sourcePath ? `<small>${esc(item.sourcePath)}</small>` : ''}</li>`).join('') + '</ul>' : empty('暂无适用文件'),
               act('打开知识库目录','qmsOpenSource',{type, folderId:manual ? status.plan[0]?.folderId : undefined},'btn btn-sm'))}</div>
           </div>

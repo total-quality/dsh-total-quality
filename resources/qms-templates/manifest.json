@@ -1,0 +1,932 @@
+[
+  {
+    "id": "aec75820e45774be",
+    "category": "manual",
+    "family": "AAA",
+    "sourceDepartment": "",
+    "sourceFolders": [],
+    "filename": "AAA-IATF16949质量手册.docx",
+    "digest": "fdf7260f1ac4125f9254e33999d934cffcf8e8af5cac0cb15429c40c147b4774",
+    "originalDigest": "e86e4e6b48428d81db61a85ef61731d776560d0998a3aafc27f30ff97cb2cc2c"
+  },
+  {
+    "id": "12446a1b5e173c71",
+    "category": "manual",
+    "family": "BBB",
+    "sourceDepartment": "",
+    "sourceFolders": [],
+    "filename": "BBB-9001质量手册.docx",
+    "digest": "af4786619dbbcdcf06d0b4c3b9cb76e015747f08b626dc0c4b7f04fdc4aeafae",
+    "originalDigest": "eda02914577e529088e1ae4f9d2c9e4d9cb7301cf853de595a50003c4025d473"
+  },
+  {
+    "id": "94675c810a233e1f",
+    "category": "manual",
+    "family": "CCC",
+    "sourceDepartment": "",
+    "sourceFolders": [],
+    "filename": "CCC-管理手册.docx",
+    "digest": "93dec88ac38d09ebfe581712f88df730c27a48e2732b2747c301dadf858a98f6",
+    "originalDigest": "72e90c1d7cd587927f1924742790180c8dd62b05bec63c733d96c4aa2627ffd9"
+  },
+  {
+    "id": "dfa51222c777734f",
+    "category": "manual",
+    "family": "DDD",
+    "sourceDepartment": "",
+    "sourceFolders": [],
+    "filename": "DDD-管理手册.docx",
+    "digest": "0a37f7bdcf3cc40e03bdf02a151a3fac68ecbc032c3a653e7ad6d683caf5505e",
+    "originalDigest": "6fb0bd89665cfff7f822e8750965f82ab2e85a891748a053bb60bcfe9dbdeffc"
+  },
+  {
+    "id": "30c888851d16d764",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "制造部",
+    "sourceFolders": [],
+    "filename": "AAA-产品防护控制程序.docx",
+    "digest": "d2ad868549834895efc480587694b933c07c7fa232e6b74e6693886a5aeae5fa",
+    "originalDigest": "2a89a318321e23894969af6ac03c1660defafb3f58a7e7696562d2501fcf2917"
+  },
+  {
+    "id": "4ce862582a7791be",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "制造部",
+    "sourceFolders": [],
+    "filename": "AAA-工装控制程序.docx",
+    "digest": "367a1749c87eac44d260b4995f9b06a0730ca0ab672a3db7a7b971fb6dd6fabb",
+    "originalDigest": "8d0500449073c5560b12f7c7c8b87fb091c7258bee289da60bfbb3be1c1d39ad"
+  },
+  {
+    "id": "c4b93d71f5d98b4b",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "制造部",
+    "sourceFolders": [],
+    "filename": "AAA-生产过程控制程序.docx",
+    "digest": "43aa39705903318d2a6cb0e31264b1d199575795088fa0bdcfa42e1b6f66e564",
+    "originalDigest": "b1b61660f1de46f152e925a47ed7a7d0c6758f62ad7423d4f6e35e7fa2542a42"
+  },
+  {
+    "id": "60d0fbcb709b7161",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "制造部",
+    "sourceFolders": [],
+    "filename": "AAA-设备设施控制程序.docx",
+    "digest": "62036802e18e1ba44544bf498e0046ea7f1abed0a773ea29dd8cb69c53a56c81",
+    "originalDigest": "987f869cb103e770d73a0139712921701b92d0a5dcae1932fad6e7bcbed3bd6c"
+  },
+  {
+    "id": "2091cad340dc0e7f",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "制造部",
+    "sourceFolders": [],
+    "filename": "BBB-产品防护控制程序.docx",
+    "digest": "1d0481ab92a3ba40a2a143a1c4f9aad64f9efe92dc6a26d4de926d939d0a56bb",
+    "originalDigest": "73b8035bd4d64789a5aeef44f4dc2d10c8e0c2d1ca4ef183a3ca7e6a553233fd"
+  },
+  {
+    "id": "dba9ce363d83ddc8",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "制造部",
+    "sourceFolders": [],
+    "filename": "BBB-工装控制程序.docx",
+    "digest": "da36920a185e4bd7cea3fd20640a91e11c0533e85731551ec55ebaee67e6f8a0",
+    "originalDigest": "0a77190c1f8cffc720d1278ec07de7adfcc3a51b8ba8c6f4ae353c86682c9426"
+  },
+  {
+    "id": "d3c55aa5ed14055c",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "制造部",
+    "sourceFolders": [],
+    "filename": "BBB-生产过程控制程序.docx",
+    "digest": "bc19e4782a796d37f8604ea152f1020d9dc962089a5b7ed6e54c4dadc57b0704",
+    "originalDigest": "b1b61660f1de46f152e925a47ed7a7d0c6758f62ad7423d4f6e35e7fa2542a42"
+  },
+  {
+    "id": "6c3889c7d0918db9",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "制造部",
+    "sourceFolders": [],
+    "filename": "BBB-设备设施控制程序.docx",
+    "digest": "d072f4f4487b9e85e037994c4dee91f4df0cb3c4768d6bbab6668c39607d3281",
+    "originalDigest": "987f869cb103e770d73a0139712921701b92d0a5dcae1932fad6e7bcbed3bd6c"
+  },
+  {
+    "id": "5d7e5576b0e73be7",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "市场部",
+    "sourceFolders": [],
+    "filename": "AAA-交付与服务控制程序.docx",
+    "digest": "8da49a615734733f3ffa7fc30151375133742fc9cd0cd3e06bbc6cfa48941785",
+    "originalDigest": "4824605580aa550e31f75d83093bf4805add631629716cb3432b841a96900cee"
+  },
+  {
+    "id": "6df8367901347508",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "市场部",
+    "sourceFolders": [],
+    "filename": "AAA-合同评审控制程序.docx",
+    "digest": "e676e93f705a9beb217b1cdd69219e8f445f4b3428c88d182e7c558771eb0218",
+    "originalDigest": "87f3b394efbaecee343dde11ea321ed4566338751693929dd2608803ee0927ba"
+  },
+  {
+    "id": "0e7ac77844e45311",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "市场部",
+    "sourceFolders": [],
+    "filename": "AAA-顾客抱怨控制程序.docx",
+    "digest": "fb824f7748b9df62e008bfea6b02e4de19711d3b088cfd0beabbfe3148ad824f",
+    "originalDigest": "a81bf11fc2bfb493ce611880263fa6da816076657af6cddb6fd29c1bf88e050a"
+  },
+  {
+    "id": "cf3fb1e20ae6f24d",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "市场部",
+    "sourceFolders": [],
+    "filename": "AAA-顾客满意度控制程序.docx",
+    "digest": "2b61e368c5d0ac9d254433ad0a73a6859f33040c1610f5f967d502b56874008f",
+    "originalDigest": "43ee2a1491859f0352f0f9ef99b0e7ef1c1e4820eaf9791b51a0e67b910c36e6"
+  },
+  {
+    "id": "d231b4982fc8113e",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "市场部",
+    "sourceFolders": [],
+    "filename": "BBB-交付与服务控制程序.docx",
+    "digest": "8da49a615734733f3ffa7fc30151375133742fc9cd0cd3e06bbc6cfa48941785",
+    "originalDigest": "4824605580aa550e31f75d83093bf4805add631629716cb3432b841a96900cee"
+  },
+  {
+    "id": "42a5b9efeeaa8007",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "市场部",
+    "sourceFolders": [],
+    "filename": "BBB-合同评审控制程序.docx",
+    "digest": "e676e93f705a9beb217b1cdd69219e8f445f4b3428c88d182e7c558771eb0218",
+    "originalDigest": "87f3b394efbaecee343dde11ea321ed4566338751693929dd2608803ee0927ba"
+  },
+  {
+    "id": "c171027c964c8be3",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "市场部",
+    "sourceFolders": [],
+    "filename": "BBB-顾客抱怨控制程序.docx",
+    "digest": "fb824f7748b9df62e008bfea6b02e4de19711d3b088cfd0beabbfe3148ad824f",
+    "originalDigest": "a81bf11fc2bfb493ce611880263fa6da816076657af6cddb6fd29c1bf88e050a"
+  },
+  {
+    "id": "18a69bbebf2ece7f",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "市场部",
+    "sourceFolders": [],
+    "filename": "BBB-顾客满意度控制程序.docx",
+    "digest": "2b61e368c5d0ac9d254433ad0a73a6859f33040c1610f5f967d502b56874008f",
+    "originalDigest": "43ee2a1491859f0352f0f9ef99b0e7ef1c1e4820eaf9791b51a0e67b910c36e6"
+  },
+  {
+    "id": "3c85a23ea17018b4",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "研发部",
+    "sourceFolders": [],
+    "filename": "AAA-产品实现策划控制程序.docx",
+    "digest": "e22e9ef47d6637b96f0b9c7d2478c284c452e9f64e0641ba2891149064f91599",
+    "originalDigest": "243e9c8ec2ef3364cc78f8a8aa9decf34de861ecdc51f82dfe3abd7bdf18de05"
+  },
+  {
+    "id": "09af69358c989a63",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "研发部",
+    "sourceFolders": [],
+    "filename": "AAA-工程更改控制程序.docx",
+    "digest": "d98c2e41ee8b16ff62d6abfd561b06cd4eeb3340671f8977d39555143aaf0ea0",
+    "originalDigest": "d351d87f2b1d1e058b8fa01a6fd7480aa03499181458bf2936b680ef3c5851d1"
+  },
+  {
+    "id": "2ac6675f3cb1f993",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "研发部",
+    "sourceFolders": [],
+    "filename": "AAA-生产件批准控制程序.docx",
+    "digest": "445fa873140198848178f08d07e3e7da217e6a80c80d88a1e347aa0d46ef22aa",
+    "originalDigest": "836491924e60abc7969ff6298426c20725174ec3941ca692d050721727b33fbf"
+  },
+  {
+    "id": "38798cd4298cd2db",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "研发部",
+    "sourceFolders": [],
+    "filename": "BBB-工程更改控制程序.docx",
+    "digest": "242699694cb30e5cb0c6663503afa41623c6f7d20351905d20d5b688d837d29e",
+    "originalDigest": "231af537a6bf0e8e087cd7240475245307c1064190b9b69ddead991a7d8c560c"
+  },
+  {
+    "id": "dca3ea4c95eb2225",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "研发部",
+    "sourceFolders": [],
+    "filename": "BBB-生产件批准控制程序.docx",
+    "digest": "445fa873140198848178f08d07e3e7da217e6a80c80d88a1e347aa0d46ef22aa",
+    "originalDigest": "836491924e60abc7969ff6298426c20725174ec3941ca692d050721727b33fbf"
+  },
+  {
+    "id": "bc47cfd626c010e7",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "AAA-人力资源控制程序.docx",
+    "digest": "50a86f1fb84505bf142eb0b2dd13afee1e009815cf01bf79af5ce1180d517a47",
+    "originalDigest": "c2f5e4d45caa27c2759aa5e41817a405a0bc2b95e81038d5fa4a1ed6b944ebae"
+  },
+  {
+    "id": "dfa4220d2b6b8131",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "AAA-文件控制程序.docx",
+    "digest": "7119ed2d83aa2ac13c3c3a794f468b34c0eab99e98327217d2c6fe8f6fd775c6",
+    "originalDigest": "d7fcafb6e98164236e5034204ed92b2dbd4bea23ca146be7ba8439664dfec64b"
+  },
+  {
+    "id": "019ffb58f24ed48d",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "AAA-管理评审控制程序.docx",
+    "digest": "5debbbd6a480c859a8fcbbbb0554d69c07530aa38fe6cc5c70a98e7a32e0af36",
+    "originalDigest": "9ab04d38da2a7430f66de9a847f830a0fa8ee40a53e8e8e31809e7ad246ca750"
+  },
+  {
+    "id": "78a8ef8c76510c99",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "AAA-组织环境控制程序.docx",
+    "digest": "a95f670199b74d779b7d9944f33a6a53045efc5f93969b08b6d6823a4d0874ea",
+    "originalDigest": "5a2c525b54e727c5e50f004e270c65a2e1f5a6a8da40aa96ea97830ad686cb7c"
+  },
+  {
+    "id": "6bf15feb1a0d2a8d",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "AAA-经营计划控制程序.docx",
+    "digest": "df95976e03669009e07f54cfaaefe473e4b660821d7b6dc41799805d576ce176",
+    "originalDigest": "94fcb12aeb96188446758fdd4b80c7f128a65b666190293ad8e79ac03638c271"
+  },
+  {
+    "id": "71db51997037692b",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "AAA-记录控制程序.docx",
+    "digest": "6af74daabebff3d85227e9961da5d64bec45663772a9708bb2dcd53dab8f8914",
+    "originalDigest": "d95d866c14d644c3ab4942638d21b567afaf0c24d445d6a276bcb5e09ec717ea"
+  },
+  {
+    "id": "a4078cf2378a9388",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "AAA-风险和机遇的应对控制程序.docx",
+    "digest": "a3db33331c3b5301ed2e6bb7c3e9e6dc309f9e708b67a71c338572186d4750ca",
+    "originalDigest": "812344d63a195a56bc8c800467d764e094bafcb45f4d4d04d03e647b39227ecf"
+  },
+  {
+    "id": "3751dafc335e0e80",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "BBB-人力资源控制程序.docx",
+    "digest": "ee640d8e59f7789b9bb54a2825d09cd0aca8d45e838d318c90329ec6dfb77309",
+    "originalDigest": "6fbac943b175a7e3c2dfe8d0a7c2646c2dfe98c655520baf9658f5740adfe8fd"
+  },
+  {
+    "id": "c531da29fcb3090f",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "BBB-文件控制程序.docx",
+    "digest": "9dd0ec1ae1269aa1636f7a346e652a652b1efc3f35ba41699fd934c2cdbf21f4",
+    "originalDigest": "eda09eefd1f0e6babe28663a1562e1853afe52fc8ccfe44c68caede87cd6d4b9"
+  },
+  {
+    "id": "674bd7826c6cbac2",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "BBB-管理评审控制程序.docx",
+    "digest": "af019a6386d93d57766b9efa8a36858efdca313f34b3968a24de6a38483a43ff",
+    "originalDigest": "9ab04d38da2a7430f66de9a847f830a0fa8ee40a53e8e8e31809e7ad246ca750"
+  },
+  {
+    "id": "3f23239bb6b3e1db",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "BBB-组织环境控制程序.docx",
+    "digest": "8232dd7ec07197d7695f3907489dac38f0e6561feea2d7b92baa2cf801249185",
+    "originalDigest": "5a2c525b54e727c5e50f004e270c65a2e1f5a6a8da40aa96ea97830ad686cb7c"
+  },
+  {
+    "id": "3459fc4daaa2743d",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "BBB-记录控制程序.docx",
+    "digest": "5d21d4ddb36227abff095d9fb04c8f58b1294abe6950f17ffb7eabeddec85e56",
+    "originalDigest": "d95d866c14d644c3ab4942638d21b567afaf0c24d445d6a276bcb5e09ec717ea"
+  },
+  {
+    "id": "e0a2e00c03458dfa",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-事件调查、报告、处理控制程序.docx",
+    "digest": "06b3e58b2389bf5e7bb7b40beb6ebc81e6e398fb6f5e50da5d8859bd39e78d96",
+    "originalDigest": "5a6c62da0354a7a06aee1c79379230e80b5850573f4e50d29624767dac098f47"
+  },
+  {
+    "id": "a5b110c7ef917139",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-人力资源管理程序.docx",
+    "digest": "0424babff45fb070d046b5dfb6929020cc40fda468108e11047b756488928498",
+    "originalDigest": "542eb0d3cf625159350e9139443fa7cf0244d851a02551f7f49ac221a9520dcf"
+  },
+  {
+    "id": "5aeb8fddf5f3693f",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-信息沟通控制程序.docx",
+    "digest": "ff1e83b4fbd7bf18f6a32223ebbbe7142424a3abe8a5b4e1f57f5f6f9c8e8d65",
+    "originalDigest": "e5c4e79761758eba0c0b0f4b603f8374802e4623244b632fc2d78d1233165d80"
+  },
+  {
+    "id": "38f551f9d738ab0a",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-危险源辨识、风险评价程序.docx",
+    "digest": "00983f0ad877b7689f74a774c1e47ee26ccac1dab269871f75b30e3b4e432347",
+    "originalDigest": "ddef6ea3291eb903958ce9a20dc14dc088b824aa639276fb81371631b306d0a7"
+  },
+  {
+    "id": "e07ea511507e14f5",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-向相关方施加影响控制程序.docx",
+    "digest": "7867ef052b58b53e39df1ac204499a73ba89c275faca5e6bf855aaf7e782d27e",
+    "originalDigest": "908a771401b711d8a6d68883190ebcd634471ce07c117f2c7141af1fb18e389a"
+  },
+  {
+    "id": "47352aafe9b8dac1",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-应急准备和响应控制程序.docx",
+    "digest": "566b99124b405e7ba88105b18fa0ffebc032bb725b403e57ff853c8337ce935a",
+    "originalDigest": "ede07ee8cfe86eea6ce9d40d29e648be9fbaaa15bd7cebd57ce715727cbcdd1b"
+  },
+  {
+    "id": "63e1d3a166756095",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-文件和记录控制程序.docx",
+    "digest": "0925b5d410373852614aa87f1f77f5318e9cf0de872711b2969123aeb815d53b",
+    "originalDigest": "e8b8f53c47a73cf63f1562bd466f1200ea9c7f8888efaad0fff8071c7428cc08"
+  },
+  {
+    "id": "b81b82eaa5c8f422",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-法律法规识别和评价管理程序.docx",
+    "digest": "1a41730fbc51b09e1795f28089d567f9c1db33b51415a95745bb7834027c324c",
+    "originalDigest": "bc9b36cac4fd98a753d2eb0fcf2a03781686a8914389f2fbf3a67c75ea58d671"
+  },
+  {
+    "id": "ccde4a94532a8d36",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-环境及职业健康安全运行控制程序.docx",
+    "digest": "489b5b2e7267a622cfd0085cf07fc32e794d7ed41077bdbcb21fc063325da3ab",
+    "originalDigest": "85f2447000a35b023661b748a7de7f0df42389195052d7c4a148b782394408af"
+  },
+  {
+    "id": "db45c44a00a13349",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-环境因素识别与评价程序.docx",
+    "digest": "c6d0c28f6aea565bd1d81a58724c002dcddaf5eba8f527ac599096038744eab6",
+    "originalDigest": "a2c8f0ead7a2fd86bcb3ce6f8bf35b7d6ad29ad75bcf88996474230041a8e7c3"
+  },
+  {
+    "id": "be60792734afca69",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-管理体系目标、指标及管理方案管理程序.docx",
+    "digest": "6746f3ff181ddeb68632aa739409bea3dafef1dece5b10d04d8cfc6a8fa59920",
+    "originalDigest": "f5f081097fe0f8b626e9611a4464accacf5b7c0824a8d6f914f3d4d8fb315d9f"
+  },
+  {
+    "id": "65c724c080d32f10",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-管理评审控制程序.docx",
+    "digest": "728dee82adf4edeb65f23b04ffdb58aff09d31233213ae1dc3ed5fc5f1959196",
+    "originalDigest": "f89bbf2bc971071b0dc566d814f6a6c12039b06d8fa55a623fb63a1d7302ae8b"
+  },
+  {
+    "id": "b7c1c3c72f8ffeef",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-组织环境管理程序.docx",
+    "digest": "2761f19862f89dc358967b42e358b82c5a7373b1d0e9040148cc05c58850e7b2",
+    "originalDigest": "e8a75b83026755293fcd80429a1ee74cbb25a848c23db1deaec648da2497027b"
+  },
+  {
+    "id": "94dff59dd7ebec6e",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "CCC-风险和机遇管理程序.docx",
+    "digest": "cb4a9778abd8fb4eee5781f0acd2b9c95a06feb960af68aca417d085d330d15a",
+    "originalDigest": "8e45c89ddf2ad2fc23fde928b8ceed163bba025dd26e2d055a174a6e82548895"
+  },
+  {
+    "id": "54c9a02a10991b9e",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-事件调查、报告、处理控制程序.docx",
+    "digest": "85f5532a07256f7c288d1a7330991f06507a8f07f5a75c29fbe22335b72cf508",
+    "originalDigest": "5a6c62da0354a7a06aee1c79379230e80b5850573f4e50d29624767dac098f47"
+  },
+  {
+    "id": "04a69165fc15143a",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-人力资源管理程序.docx",
+    "digest": "a259968d5d39038eb77e0198014c932a7b211d97dd40ac892175d97f8d5dd821",
+    "originalDigest": "542eb0d3cf625159350e9139443fa7cf0244d851a02551f7f49ac221a9520dcf"
+  },
+  {
+    "id": "84d750cf858b60a1",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-信息沟通控制程序.docx",
+    "digest": "f65ba45c84567b98ea4bd6aa289d74b630df8f3817c269fb28604fe3a3303dc4",
+    "originalDigest": "e5c4e79761758eba0c0b0f4b603f8374802e4623244b632fc2d78d1233165d80"
+  },
+  {
+    "id": "fb9e56a17c4a4f97",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-危险源辨识、风险评价程序.docx",
+    "digest": "d10fe3242e519f3067ef9ee48bce503e2e35ceea360ba3a6a42bfa6466334436",
+    "originalDigest": "ddef6ea3291eb903958ce9a20dc14dc088b824aa639276fb81371631b306d0a7"
+  },
+  {
+    "id": "f05fcfc87e82ff39",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-向相关方施加影响控制程序.docx",
+    "digest": "5adb15f25730462ce5298a48ba58a6175e38c4a016fed4b63ebc0e6c72c62d0c",
+    "originalDigest": "908a771401b711d8a6d68883190ebcd634471ce07c117f2c7141af1fb18e389a"
+  },
+  {
+    "id": "6c5befbd33f759c1",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-应急准备和响应控制程序.docx",
+    "digest": "913b10635ccf901bc98d744e7dac927787d36c90b0e024f7760650c1defdc777",
+    "originalDigest": "ede07ee8cfe86eea6ce9d40d29e648be9fbaaa15bd7cebd57ce715727cbcdd1b"
+  },
+  {
+    "id": "1e92b808722bf90a",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-文件和记录控制程序.docx",
+    "digest": "7227e1667684efd4021b0346d7077b46a3e851d88947e4475aefa8d3a1368d4e",
+    "originalDigest": "e8b8f53c47a73cf63f1562bd466f1200ea9c7f8888efaad0fff8071c7428cc08"
+  },
+  {
+    "id": "5ffa21eb78eb6f77",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-法律法规识别和评价管理程序.docx",
+    "digest": "96ddce3fee285e927081cbc84d0c42ded2a42e80a3e710cfb80aa6348b06625e",
+    "originalDigest": "bc9b36cac4fd98a753d2eb0fcf2a03781686a8914389f2fbf3a67c75ea58d671"
+  },
+  {
+    "id": "4ca6920464785166",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-环境及职业健康安全运行控制程序.docx",
+    "digest": "7a09ec6b52493613f84a730990a5c3864c94a6e2d18e21ea993d80cf90e1d291",
+    "originalDigest": "85f2447000a35b023661b748a7de7f0df42389195052d7c4a148b782394408af"
+  },
+  {
+    "id": "db849a41210f54e0",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-环境因素识别与评价程序.docx",
+    "digest": "0361e772023e943b46707b6bfc23509ef805f7d37c7e16bc21d60c13ce14bbe6",
+    "originalDigest": "a2c8f0ead7a2fd86bcb3ce6f8bf35b7d6ad29ad75bcf88996474230041a8e7c3"
+  },
+  {
+    "id": "15ae40f67f9a3efc",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-管理体系目标、指标及管理方案管理程序.docx",
+    "digest": "361748a89c9fccfd16cdf3f2a93bb1e583e81c578cee4377735ef88503d21c2d",
+    "originalDigest": "f5f081097fe0f8b626e9611a4464accacf5b7c0824a8d6f914f3d4d8fb315d9f"
+  },
+  {
+    "id": "c88eddd43358d015",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-管理评审控制程序.docx",
+    "digest": "f285f0c1c6ba85f2ab1659362bdc72dbf79e8b789e2e4ee8c81ed93245a12c68",
+    "originalDigest": "f89bbf2bc971071b0dc566d814f6a6c12039b06d8fa55a623fb63a1d7302ae8b"
+  },
+  {
+    "id": "ecf0db9f37294536",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-组织环境管理程序.docx",
+    "digest": "d2584a44f6dc3592533c0e97007b48e0823aad0508fcd2111afa6d3f2dcea912",
+    "originalDigest": "e8a75b83026755293fcd80429a1ee74cbb25a848c23db1deaec648da2497027b"
+  },
+  {
+    "id": "1a30e121de752f7b",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "综合部",
+    "sourceFolders": [],
+    "filename": "DDD-风险和机遇管理程序.docx",
+    "digest": "a8c8cd56aa52dcf88c7b9f9dc68a92e439de07ab775f75d98de2cb417ff5adc6",
+    "originalDigest": "8e45c89ddf2ad2fc23fde928b8ceed163bba025dd26e2d055a174a6e82548895"
+  },
+  {
+    "id": "c0018d8ae9ad19e1",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "AAA-不合格品控制程序.docx",
+    "digest": "e377972452f9d022d56bfc74c5575df3cc6b49e63bd94d824fd4d00d6ff7d37f",
+    "originalDigest": "ebc2f883158103a5d07c63ca9b7618c642a644f8a5ae6566fcfa80f3d3d82cbd"
+  },
+  {
+    "id": "5db3a40edac37791",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "AAA-内部审核控制程序.docx",
+    "digest": "83776264351138f035655640af87e7de663668e2be028bd00f5970d3df9f9bf2",
+    "originalDigest": "ea96fc0e382a0966da52a3d7968be0361f8d57ee988140c843cb1abdf77518c3"
+  },
+  {
+    "id": "280ce53e5d3b5fcf",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "AAA-持续改进控制程序.docx",
+    "digest": "dd032c8005bb561f4a94a71118244b3bf34b31a9702476e3a0f7e0045605f65b",
+    "originalDigest": "200c32c420b27dd6f407543667721a569b27e440985b88c70c913ad12189b87c"
+  },
+  {
+    "id": "e9dd82d5e54520e5",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "AAA-数据分析控制程序.docx",
+    "digest": "cc8b60001542c7c0fee4ab083eacf4393e226fb44ebbe389d2305ac30919a097",
+    "originalDigest": "36f107b95b3efeb2b1189028dedd2eb89b7c5933cee0ca8287508828873ea48d"
+  },
+  {
+    "id": "e53fc85717f2852b",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "AAA-标识和可追溯性控制程序.docx",
+    "digest": "e0c425fda89ea2ff206f3fe934702f964972b16f0351b8a82a5cda0563c56f34",
+    "originalDigest": "1283d09a45596e96fd8c57956f6ef5ee0d973991730c265a6e420b4c4c26ef46"
+  },
+  {
+    "id": "1978faa989134f02",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "AAA-检验和试验控制程序.docx",
+    "digest": "4e26c6d2b8dddec99157442923a7bd1b8a609d479ba4e9a3e7a1ef365c933bea",
+    "originalDigest": "7668938f91dff82aa2d48556c4e8cc06d3da1b44edf3e92fc31f9d4e8af51902"
+  },
+  {
+    "id": "3cdb7d14caf1b852",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "AAA-监视和测量装置控制程序.docx",
+    "digest": "325c9351d917b7895d221478862d6ddd7da2f3d412b7c2e99916bddc6be47992",
+    "originalDigest": "a2d46149329df8fa22320679ee3c099dbc98de20f07c2ffabc09387ae1c64df6"
+  },
+  {
+    "id": "495359b1e3cbb8fe",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "AAA-纠正和预防措施控制程序.docx",
+    "digest": "1646f4353ab5edb340ca1f3c17dd8e7bf9892bfe39f35ec736df7da4c5f53a94",
+    "originalDigest": "2f826f74081a6979d7562a6f027ee93427d50348069d22ad6f2ebcb13c1d3b88"
+  },
+  {
+    "id": "88c37d1b87d9b78c",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "AAA-质量成本控制程序.docx",
+    "digest": "69df0714db14940f9407f4e3649c7b2fbe1484d3cb10bdba89bc137f36881439",
+    "originalDigest": "91a326afc62eff837d7faae43d0ff99fde055754bb86efa930138c6c61a1f1f2"
+  },
+  {
+    "id": "b96c54ae9cfffc54",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "BBB-不合格品控制程序.docx",
+    "digest": "e377972452f9d022d56bfc74c5575df3cc6b49e63bd94d824fd4d00d6ff7d37f",
+    "originalDigest": "ebc2f883158103a5d07c63ca9b7618c642a644f8a5ae6566fcfa80f3d3d82cbd"
+  },
+  {
+    "id": "8397bfd1c0a1b013",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "BBB-内部审核控制程序.docx",
+    "digest": "ccb2a77fe9d8e1bb3e0a6e73ca811a62757466557adeaed17104c5db508d764a",
+    "originalDigest": "f171520243466a3e30b820c1bd832660a0697264a2a7ac30e0c16096c7f8a34e"
+  },
+  {
+    "id": "677e851acca1b879",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "BBB-持续改进控制程序.docx",
+    "digest": "dd032c8005bb561f4a94a71118244b3bf34b31a9702476e3a0f7e0045605f65b",
+    "originalDigest": "200c32c420b27dd6f407543667721a569b27e440985b88c70c913ad12189b87c"
+  },
+  {
+    "id": "ea7bfc22c06d82a9",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "BBB-标识和可追溯性控制程序.docx",
+    "digest": "e0c425fda89ea2ff206f3fe934702f964972b16f0351b8a82a5cda0563c56f34",
+    "originalDigest": "1283d09a45596e96fd8c57956f6ef5ee0d973991730c265a6e420b4c4c26ef46"
+  },
+  {
+    "id": "b31c085e281d230c",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "BBB-检验和试验控制程序.docx",
+    "digest": "4e26c6d2b8dddec99157442923a7bd1b8a609d479ba4e9a3e7a1ef365c933bea",
+    "originalDigest": "7668938f91dff82aa2d48556c4e8cc06d3da1b44edf3e92fc31f9d4e8af51902"
+  },
+  {
+    "id": "8956597403be35b6",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "BBB-监视和测量装置控制程序.docx",
+    "digest": "325c9351d917b7895d221478862d6ddd7da2f3d412b7c2e99916bddc6be47992",
+    "originalDigest": "a2d46149329df8fa22320679ee3c099dbc98de20f07c2ffabc09387ae1c64df6"
+  },
+  {
+    "id": "880de58a4b334533",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "BBB-纠正和预防措施控制程序.docx",
+    "digest": "1646f4353ab5edb340ca1f3c17dd8e7bf9892bfe39f35ec736df7da4c5f53a94",
+    "originalDigest": "2f826f74081a6979d7562a6f027ee93427d50348069d22ad6f2ebcb13c1d3b88"
+  },
+  {
+    "id": "2c51038ba2cc3264",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "CCC-内部审核管理程序.docx",
+    "digest": "0be352d29f3acdc4812ed3f7655115874d5b034b4a52e788e9a57c740c5fee30",
+    "originalDigest": "b2e1c2e037b020b33e469f69dd146bcdbd51a876f930c38430e4e9d094a77bcd"
+  },
+  {
+    "id": "88e9cd42f1849462",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "CCC-持续改进控制程序.docx",
+    "digest": "60b9713bfe7dc13245330be16cddf31f23827fc5cf8bd4330adbb2bdd14ef61a",
+    "originalDigest": "5337561ea2fab4efa2499512cea6988a1fd6ddc94ba663fe85ff1e623cdf9f85"
+  },
+  {
+    "id": "271ae1002c896ed7",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "CCC-监视测量管理程序.docx",
+    "digest": "c1446048ca6a441b697ee04301bf9fc23f4bb424dd3f180f2865f627afdd999e",
+    "originalDigest": "70b9989c30a96e67e2c508805d6828eae73c66e48ea3f658fff630136a5d7ce9"
+  },
+  {
+    "id": "28ca8e4ede0adf6d",
+    "category": "procedure",
+    "family": "CCC",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "CCC-纠正改进措施控制程序.docx",
+    "digest": "924129019b86106f65fa3c7cbad73072b39fb0cb03f534842faea360e179be05",
+    "originalDigest": "deefb0f0dc2d212d5df142eff0d0598f1c405b9946309194813bf737dcc10706"
+  },
+  {
+    "id": "6c4c349eeb0a96a8",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "DDD-内部审核管理程序.docx",
+    "digest": "0be352d29f3acdc4812ed3f7655115874d5b034b4a52e788e9a57c740c5fee30",
+    "originalDigest": "b2e1c2e037b020b33e469f69dd146bcdbd51a876f930c38430e4e9d094a77bcd"
+  },
+  {
+    "id": "1b88907969ea7d4c",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "DDD-持续改进控制程序.docx",
+    "digest": "60b9713bfe7dc13245330be16cddf31f23827fc5cf8bd4330adbb2bdd14ef61a",
+    "originalDigest": "5337561ea2fab4efa2499512cea6988a1fd6ddc94ba663fe85ff1e623cdf9f85"
+  },
+  {
+    "id": "98c373ebd7b5163d",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "DDD-监视测量管理程序.docx",
+    "digest": "dab9edb8ecf6424f9a0ba0882994f7b267b32f89891d416ddd45c67feded98d3",
+    "originalDigest": "70b9989c30a96e67e2c508805d6828eae73c66e48ea3f658fff630136a5d7ce9"
+  },
+  {
+    "id": "cb978da542f0d892",
+    "category": "procedure",
+    "family": "DDD",
+    "sourceDepartment": "质量部",
+    "sourceFolders": [],
+    "filename": "DDD-纠正改进措施控制程序.docx",
+    "digest": "85fb5c5b1ea272040b8f8f8e620126b69fd7c25986a3954f64ecb145c5cc4128",
+    "originalDigest": "deefb0f0dc2d212d5df142eff0d0598f1c405b9946309194813bf737dcc10706"
+  },
+  {
+    "id": "9670b9cd02141594",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "采购部",
+    "sourceFolders": [],
+    "filename": "AAA-供应商管理控制程序.docx",
+    "digest": "38eea33972bdc88ad7e0356621397076c6d0e39d39803b83cdd5eacf8f37edbf",
+    "originalDigest": "78e33966869ea9ba46e17bf9b37e9a580b09b8b26c8b18a829f7bf924ad4734c"
+  },
+  {
+    "id": "2c3b799389909d8b",
+    "category": "procedure",
+    "family": "AAA",
+    "sourceDepartment": "采购部",
+    "sourceFolders": [],
+    "filename": "AAA-采购控制程序.docx",
+    "digest": "95de30028dbbee58274f6966da127fda1f28eed039fd91f5ff22a8e6f47a19f2",
+    "originalDigest": "1bc3d828fd42d3c67a67ea9d6e588153aa113762291cf016f68f488be4edb159"
+  },
+  {
+    "id": "e0e802f46b6764d1",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "采购部",
+    "sourceFolders": [],
+    "filename": "BBB-供应商管理控制程序.docx",
+    "digest": "1d47f70b852fed2277e72c7d92507922803cbe67be4dff83c294607757bb0309",
+    "originalDigest": "315332e35429be380a8581a717a8241298bad7303f2d3ae2cf9f7e6cee9c5a62"
+  },
+  {
+    "id": "b92a2fa31f75f137",
+    "category": "procedure",
+    "family": "BBB",
+    "sourceDepartment": "采购部",
+    "sourceFolders": [],
+    "filename": "BBB-采购控制程序.docx",
+    "digest": "95de30028dbbee58274f6966da127fda1f28eed039fd91f5ff22a8e6f47a19f2",
+    "originalDigest": "1bc3d828fd42d3c67a67ea9d6e588153aa113762291cf016f68f488be4edb159"
+  }
+]

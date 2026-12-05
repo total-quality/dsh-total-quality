@@ -34,14 +34,14 @@
 
 在 DSH 的「添加插件」中输入 `dsh-total-quality`，即可从 npm 安装最新版。也可以通过 GitHub 安装包安装。
 
-1. 在 [发布页](https://github.com/total-quality/dsh-total-quality/releases/latest) 下载 `qip-real-workbench-2.0.56.tgz`，添加到 DeepSeek Harness 的 Web 插件配置。装好后打开侧栏 **「全质开源质量平台」**。
+1. 在 [发布页](https://github.com/total-quality/dsh-total-quality/releases/latest) 下载 `qip-real-workbench-2.0.57.tgz`，添加到 DeepSeek Harness 的 Web 插件配置。装好后打开侧栏 **「全质开源质量平台」**。
 2. 首次打开可选择「开始使用」建立空白台账，或在试用环境选择「体验示例」。在「我 → 企业设置」录入公司、车间和产品，再从数据管理下载导入模板。
 3. 验证最小流程时，先上报一条异常，打开事项详情，核对责任人、证据和进度。操作路径见[工作台使用与数据迁移](docs/enterprise-onboarding.md)。
 
 DSH Web 版可以直接安装：
 
 ```sh
-dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.56/qip-real-workbench-2.0.56.tgz
+dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.57/qip-real-workbench-2.0.57.tgz
 ```
 
 [完整安装说明](安装说明.md) · [本地开发和自检](CONTRIBUTING.md)
@@ -60,7 +60,7 @@ dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/
 
 在企业知识库上传作业指导书，维护文件编号、版次、生效日期及适用范围。小质能根据提问判断该列出文件目录、查阅文件正文还是解答通用问题，并引用查到的适用原文。
 
-体系人员可把企业知识库里的手册和程序文件作为模板，结合已保存的体系调研和企业设置生成 Word 草稿。生成结果在相应的「已生成」列表预览、下载或删除。提交前可对照原模板复核章次、职责、数据和附件引用。
+体系人员可把企业知识库里的手册和程序文件作为模板，结合已保存的体系调研和企业设置生成 Word 草稿。缺少适用的企业原件时，使用所选体系的平台模板。平台模板仅用于生成。生成结果在相应的「已生成」列表预览、下载或删除。提交前可对照原模板复核章次、职责、数据和附件引用。
 
 ## 功能特性
 

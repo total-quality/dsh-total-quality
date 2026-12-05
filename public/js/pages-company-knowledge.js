@@ -3,7 +3,7 @@
   const { esc, toast, modal, closeModal, md, act } = UI;
   const base = '/qip-real-workbench/api/enterprise-kb';
   const chatsPath = '/qip-real-workbench/api/chats';
-  const library = { data: null, left: 'manuals', selected: 'quality-manuals', collapsed: new Set(['experts']), uploading: false };
+  const library = { data: null, left: 'manuals', selected: 'quality-manuals', collapsed: new Set(), uploading: false };
   const ask = { data: null, expert: '', profileTab: 'intro', browseTeam: false, history: null, conversations: new Map() };
   const request = () => API.get(base);
   const children = (id) => library.data.folders.filter((folder) => folder.parentId === id);
@@ -483,19 +483,8 @@
     if (message.role === 'user') return '<article class="qa-user-message" aria-label="你">' + esc(text) + '</article>';
     const name = profile ? profile.name + ' · AI 分身' : '专家团 AI';
     const marker = profile ? avatar(profile) : '<span class="qa-avatar qa-initial">专</span>';
-    const sources = message.running ? [] : (message.sources || []);
-    const cited = new Set([...text.matchAll(/[\[［【]\s*(\d+(?:\s*[,，、]\s*\d+)*)\s*[\]］】]/g)]
-      .flatMap(([, group]) => group.split(/[,，、]/).map(Number)));
-    const lookupOnly = message.mode === 'retrieval';
-    const references = lookupOnly ? sources : sources.filter((source) => cited.has(Number(source.number)));
-    const refs = references.map((source) => `<details class="qa-source"><summary>[${esc(source.number)}] ${esc(source.name)}
-      <small>${esc(source.expert || source.folderName)}${source.part ? ' · 片段 ' + esc(source.part) : ' · 文件名命中'}</small></summary>
-      ${source.text ? '<p>' + esc(source.text) + '</p>' : ''}<a class="btn btn-sm" href="${esc(fileUrl(source.id))}" download>下载原文</a></details>`).join('');
     const status = UI.answerStatus(message, button('继续生成', 'resumeChat', index));
-    const referenceList = refs ? `<details class="qa-reference-list">
-      <summary>${lookupOnly ? '相关资料' : '参考资料'}（${references.length}）</summary>
-      <div class="qa-sources">${refs}</div></details>` : '';
-    const body = (text ? '<div class="chat-md">' + md(text) + '</div>' : '') + status + referenceList;
+    const body = (text ? '<div class="chat-md">' + md(text) + '</div>' : '') + status;
     return `<article class="qa-assistant-message" data-qa-message="${index}">
       <div class="qa-reply-avatar" aria-hidden="true">${marker}</div>
       <div class="qa-reply-content"><div class="qa-reply-name">${esc(name)}</div>
@@ -528,14 +517,12 @@
     </section>`;
   }
 
-  function expertDetail(profile, docs) {
-    const tabDefinitions = [['intro', '个人简介'], ['practice', '擅长领域'], ['usage', '提问方式'], ['materials', '专家资料']];
+  function expertDetail(profile) {
+    const tabDefinitions = [['intro', '个人简介'], ['practice', '擅长领域'], ['usage', '提问方式']];
     const panels = {
       intro: '<p>' + esc(profile.biography) + '</p>',
       practice: '<p>' + esc(profile.summary?.[1] || profile.tags.join('、')) + '</p>',
-      usage: '<p>可把遇到的质量现象、适用工序和已有证据写在同一个问题里。回答会检索这位专家的资料目录。</p>',
-      materials: '<p>' + (docs ? '当前目录已有 ' + docs + ' 份可检索文件。' : '可以把这位专家的讲义、案例或作业方法上传到对应目录。') + '</p>' +
-        button('查看资料目录', 'openLibrary'),
+      usage: '<p>可把遇到的质量现象、适用工序和已有证据写在同一个问题里。</p>',
     };
     return `<section class="qa-profile" aria-labelledby="qaProfileTitle">
       <div class="qa-profile-identity">
@@ -584,22 +571,18 @@
         ${composerMarkup(session)}
       </section>`;
     }
-    const scope = profile ? '仅检索' + profile.name + '的资料' : '检索全部专家资料';
-    const folderIds = new Set(ask.data.folders.filter((entry) => !profile || entry.scope === 'expert:' + profile.slug).map((entry) => entry.id));
-    const indexed = ask.data.files.filter((file) => file.chunkCount > 0 && file.effective !== 0 && folderIds.has(file.folderId)).length;
     return `
       ${profile ? `<nav class="qa-profile-nav" aria-label="专家导航">
         <button type="button" class="qa-back" data-knowledge-action="teamMode">← 返回专家团</button>
-        ${button('该专家资料', 'openLibrary')}
       </nav>` : ''}
-      ${profile ? expertDetail(profile, indexed) : expertTeam()}
+      ${profile ? expertDetail(profile) : expertTeam()}
       <section class="qa-workspace">
         <header class="qa-intro">
           <div><h2>${profile ? '向' + esc(profile.name) + '老师提问' : '向全质专家团提问'}</h2>
           <p>${profile ? esc(profile.summary?.[1] || '可以围绕该专家的专长提问。') : '直接输入质量问题，或点击上方专家进入个人问答。'}</p></div>
-          <div class="ek-actions">${profile ? '' : button('专家资料', 'openLibrary')}${button('历史', 'openHistory')}</div>
+          <div class="ek-actions">${button('历史', 'openHistory')}</div>
         </header>
-        ${composerMarkup(session, scope + ' · ' + (indexed ? indexed + ' 份可检索文件' : '暂无可检索正文'))}
+        ${composerMarkup(session)}
       </section>`;
   }
 
@@ -789,12 +772,6 @@
         if (action === 'profileTab') {
           ask.profileTab = id;
           repaintQuestions();
-        }
-        if (action === 'openLibrary') {
-          library.collapsed.delete('experts');
-          library.left = ask.expert ? 'expert-' + ask.expert : 'experts';
-          library.selected = library.left;
-          global.AppGo('companyLibrary');
         }
         if (action === 'cancelChat') conversation().controller?.abort();
         if (action === 'openHistory') return showHistory();

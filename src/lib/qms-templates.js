@@ -11,6 +11,10 @@ const office = require('./office');
 const word = require('./qms-word');
 const { referenceKey } = require('./qms-procedure-review');
 const exec = promisify(execFile);
+const platformRoot = path.join(__dirname, '../../resources/qms-templates');
+const platformTemplates = require('../../resources/qms-templates/manifest.json');
+const platformById = new Map(platformTemplates.map(item => [item.id, item]));
+const platformOriginalDigests = new Set(platformTemplates.map(item => item.originalDigest));
 
 const maxPackBytes = 96 * 1024 * 1024;
 const families = [
@@ -151,6 +155,7 @@ function createTemplateLibrary(root, getKnowledge) {
     catch (error) { if (error.code!=='ENOENT') throw error; }
     if (pack) {
       for (const item of pack.items) {
+        if (platformOriginalDigests.has(item.digest)) continue;
         const dir=path.join(root,pack.id);
         const original=path.join(dir,item.id+'.'+item.format);
         if (hashBuffer(original)!==item.digest) throw new Error('原模板校验失败：'+item.filename);
@@ -190,7 +195,7 @@ function createTemplateLibrary(root, getKnowledge) {
   }
 
   function candidates(type,survey) {
-    const {folders,files}=getKnowledge().list();
+    const {folders,files}=getKnowledge().list('company');
     const map=new Map(folders.map(folder=>[folder.id,folder]));
     const [branchId,branchName]=rootFolders[type];
     const rows=[];
@@ -245,17 +250,36 @@ function createTemplateLibrary(root, getKnowledge) {
   function select(type,survey,target) {
     const rows=candidates(type,survey);
     const supported=familiesFor(survey);
-    const options=supported.map(({code,label})=>({code,label,available:choose(rows,type,code).length>0}));
-    const family=target ? options.find(item=>item.code===target) : options.find(item=>item.available);
-    const selected=target && !family ? [] : choose(rows,type,family?.code);
-    const issue=target && !family ? '目标体系不在已保存的调研中。' :
-      !selected.length ? '企业知识库「体系文件 / '+rootFolders[type][1]+'」没有可用于本次生成的生效文件。请上传适用文件。' : '';
+    const entries = supported.map(({code,label}) => {
+      const company = choose(rows,type,code);
+      const platform = platformTemplates.filter(item => item.category===type && item.family===code);
+      return {code,label,company,platform};
+    });
+    const options = entries.map(({code,label,company,platform}) => ({code,label,available:company.length+platform.length>0}));
+    const family = target ? entries.find(item=>item.code===target) :
+      entries.find(item=>item.company.length) || entries.find(item=>item.platform.length);
+    const selected = target && !family ? [] : family?.company || choose(rows,type);
     const plan=selected.map(({file,format,ancestry,sourceDepartment,department:owner})=>({
       id:file.id, folderId:file.folderId, code:'T-'+hash(file.id).slice(0,16), filename:file.name, title:file.name.slice(0,-format.length-1),
       digest:file.sha, format, outputFormat:format==='doc'?'docx':format, sourceDepartment, department:owner,
       sourceFolders: type==='procedure'?ancestry.slice(1):[], sourcePath:['体系文件',rootFolders[type][1],...ancestry].join(' / '),
       revision:file.revision, documentNumber:file.documentNumber,
-    })).sort((a,b)=>a.sourceDepartment.localeCompare(b.sourceDepartment,'zh-CN') || a.filename.localeCompare(b.filename,'zh-CN') ||
+    }));
+    if (!plan.length && family) {
+      for (const item of family.platform) {
+        const {id,filename,digest,sourceDepartment,sourceFolders} = item;
+        plan.push({
+          id:'platform-'+id, folderId:null, code:'T-'+hash('platform/'+id).slice(0,16), filename,
+          title:filename.slice(0,-5).replace(/^(?:AAA|BBB|CCC|DDD)[-_－]+/,'').replace(/^9001(?=质量手册)/,'ISO 9001 '),
+          digest,format:'docx',outputFormat:'docx',platform:true,sourceDepartment,sourceFolders,
+          department:department(sourceDepartment,survey),sourcePath:['平台模板',rootFolders[type][1],sourceDepartment].filter(Boolean).join(' / '),
+          revision:'',documentNumber:'',
+        });
+      }
+    }
+    const issue=target && !family ? '目标体系不在已保存的调研中。' :
+      !plan.length ? '请选择受支持的体系，或在企业知识库「体系文件 / '+rootFolders[type][1]+'」上传适用文件。' : '';
+    plan.sort((a,b)=>a.sourceDepartment.localeCompare(b.sourceDepartment,'zh-CN') || a.filename.localeCompare(b.filename,'zh-CN') ||
       a.id.localeCompare(b.id));
     return {options,family: family && {code:family.code,label:family.label},issue,plan,
       key:hash(JSON.stringify(plan.map(({id,digest,revision,sourcePath})=>[id,digest,revision,sourcePath])))};
@@ -263,6 +287,14 @@ function createTemplateLibrary(root, getKnowledge) {
 
   async function read(item) {
     try {
+      if (item.id.startsWith('platform-')) {
+        const template=platformById.get(item.id.slice('platform-'.length));
+        if (!template || template.digest!==item.digest) throw new Error('平台模板版本已变更，请重新生成');
+        const bytes=fs.readFileSync(path.join(platformRoot,template.id+'.docx'));
+        if (hash(bytes)!==item.digest) throw new Error('平台模板校验失败，请重新安装插件');
+        checkedTemplate(item,bytes);
+        return bytes;
+      }
       const original=getKnowledge().document(item.id);
       const maxSize=(item.format==='xlsx'?48:10)*1024*1024;
       if (original.size>maxSize) throw new Error('原件超过 '+maxSize/(1024*1024)+' MB');
@@ -289,7 +321,7 @@ function createTemplateLibrary(root, getKnowledge) {
 
   function findSupporting(titles,survey,family) {
     const knowledge=getKnowledge();
-    const {folders,files}=knowledge.list();
+    const {folders,files}=knowledge.list('company');
     const directories=new Map(folders.map(folder=>[folder.id,folder]));
     const wanted=new Set(titles.map(referenceKey));
     const found=new Map();
@@ -324,4 +356,4 @@ function createTemplateLibrary(root, getKnowledge) {
   return {select,install,migrateLegacy,read,mapDepartments,findSupporting};
 }
 
-module.exports = { createTemplateLibrary, maxPackBytes, knowledgeMigrationMarker:migrated };
+module.exports = { createTemplateLibrary, maxPackBytes, platformOriginalDigests, knowledgeMigrationMarker:migrated };

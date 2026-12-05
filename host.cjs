@@ -105,7 +105,7 @@ function signatureFor(req, delegationId) {
 
 const qms = require('./src/lib/qms');
 const { createJobs } = require('./src/lib/qms-jobs');
-const { createTemplateLibrary, maxPackBytes } = require('./src/lib/qms-templates');
+const { createTemplateLibrary, maxPackBytes, platformOriginalDigests } = require('./src/lib/qms-templates');
 const companyLibrary = require('./src/lib/company-library');
 const kbRevision = require('./src/lib/kb-revision');
 const enterpriseSurvey = require('./src/lib/enterprise-survey');
@@ -1075,7 +1075,8 @@ function chatList(row, editable, req) {
     return {
       role: message.role, ts: message.ts, state: message.state, finishReason:message.finishReason, mode: message.mode, scope:message.scope, note:message.note,
       answerId: editable && message.state === 'incomplete' && answers.canResume(message.answerId) ? message.answerId : undefined,
-      sources: Array.isArray(message.sources) ? message.sources : undefined,
+      sources: row.mode!=='quality-expert' && Array.isArray(message.sources)
+        ? message.sources.filter(source => source.kind!=='专家资料') : undefined,
       content: message.role === 'assistant' ? answers.visibleAnswer(message.content) || '这条历史回复未完整生成。' : message.content,
       pending: actions,
     };
@@ -2255,7 +2256,7 @@ route('GET', /^\/api\/system\/model$/, async (req, res) => {
 /* ---------------- 企业知识库与专家问答 ---------------- */
 let enterpriseKnowledge;
 function enterpriseLibrary() {
-  return enterpriseKnowledge ||= companyLibrary.open(DATA_DIR);
+  return enterpriseKnowledge ||= companyLibrary.open(DATA_DIR, {hiddenTemplateDigests:platformOriginalDigests});
 }
 const businessBackups = require('./src/lib/business-backup').createBackups({
   store, library:enterpriseLibrary, supplierLibrary:supplierFiles,
@@ -2375,11 +2376,11 @@ route('POST', /^\/api\/backups\/restore\/([a-f0-9-]+)$/, async (req,res,id) => {
 });
 
 route('GET', /^\/api\/enterprise-kb$/, async (req, res) => {
-  sendJson(res, 200, { ok: true, ...enterpriseLibrary().list(), experts: companyLibrary.experts });
+  sendJson(res, 200, { ok: true, ...enterpriseLibrary().list('company') });
 });
 route('GET', /^\/api\/enterprise-kb\/passages\/([^/]+)$/, async (req, res, id) => {
   const library = enterpriseLibrary();
-  const file = library.document(id);
+  const file = library.document(id, 'company');
   const { q, page } = qs(req);
   const requested = Number(page || 1);
   const current = Number.isSafeInteger(requested) && requested >= 1 && requested <= 10000 ? requested : 1;
@@ -2387,26 +2388,29 @@ route('GET', /^\/api\/enterprise-kb\/passages\/([^/]+)$/, async (req, res, id) =
   sendJson(res, 200, { ok: true, ...passages, title: file.name, indexStatus: file.indexStatus, page: current });
 });
 route('GET', /^\/api\/enterprise-kb\/experts$/, async (req, res) => {
-  const data = enterpriseLibrary().list();
-  const folders = data.folders.filter((row) => row.scope.startsWith('expert:'));
-  const ids = new Set(folders.map((row) => row.id));
-  sendJson(res, 200, { ok: true, folders, files: data.files.filter((file) => ids.has(file.folderId)), experts: companyLibrary.experts });
+  sendJson(res, 200, { ok: true, experts: companyLibrary.experts });
 });
 route('POST', /^\/api\/enterprise-kb\/folders$/, async (req, res) => {
   const input = await readJson(req);
   if (!input || (typeof input.id !== 'string' && typeof input.parentId !== 'string')) {
     return sendJson(res, 400, { ok: false, error: '请选择上级目录' });
   }
-  sendJson(res, 200, { ok: true, folder: enterpriseLibrary().saveFolder(input) });
+  const library = enterpriseLibrary();
+  library.requireCompanyFolder(input.id || input.parentId);
+  sendJson(res, 200, { ok: true, folder: library.saveFolder(input) });
 });
 route('DELETE', /^\/api\/enterprise-kb\/folders\/([^/]+)$/, async (req, res, id) => {
-  enterpriseLibrary().removeFolder(id);
+  const library = enterpriseLibrary();
+  library.requireCompanyFolder(id);
+  library.removeFolder(id);
   sendJson(res, 200, { ok: true });
 });
 route('POST', /^\/api\/enterprise-kb\/files$/, async (req, res) => {
   const { folderId, name } = qs(req);
   if (!folderId || !name) return sendJson(res, 400, { ok: false, error: '请选择目录和文件' });
-  const result = await enterpriseLibrary().upload(folderId, name, req, {
+  const library = enterpriseLibrary();
+  library.requireCompanyFolder(folderId);
+  const result = await library.upload(folderId, name, req, {
     demoCleanupMarker:demoCleanupMarker(),
     matterIntake:{edition:currentScale(),submittedBy:req.signer?.name || '本机使用者'},
   });
@@ -2416,13 +2420,16 @@ route('POST', /^\/api\/enterprise-kb\/files$/, async (req, res) => {
   if (matterState === 'queued') void processMatterIntake();
 });
 route('GET', /^\/api\/enterprise-kb\/files\/([^/]+)\/matter$/, async (req,res,id) => {
-  const result = enterpriseLibrary().matterIntake(id);
+  const library = enterpriseLibrary();
+  library.document(id, 'company');
+  const result = library.matterIntake(id);
   if (!result) return sendJson(res,404,{ok:false,error:'这份文件没有事项识别记录'});
   sendJson(res,200,{ok:true,...result});
 });
 route('POST', /^\/api\/enterprise-kb\/files\/([^/]+)\/matter$/, async (req,res,id) => {
   management(req);
   const library = enterpriseLibrary();
+  library.document(id, 'company');
   const result = library.matterIntake(id);
   if (result?.state !== 'review' || !result.error) return sendJson(res,409,{ok:false,error:'此识别记录无需重试'});
   library.finishMatterIntake(id,'queued',{});
@@ -2482,7 +2489,7 @@ async function processMatterIntake() {
   }
 }
 route('GET', /^\/api\/enterprise-kb\/files\/([^/]+)$/, async (req, res, id) => {
-  const file = enterpriseLibrary().document(id);
+  const file = enterpriseLibrary().document(id, 'company');
   const headers = qmsHeaders('application/octet-stream', file.name, file.size);
   const fd = await fs.promises.open(file.filename, 'r');
   res.writeHead(200, { ...headers, 'X-Content-Type-Options': 'nosniff' });
@@ -2491,6 +2498,7 @@ route('GET', /^\/api\/enterprise-kb\/files\/([^/]+)$/, async (req, res, id) => {
 route('GET', /^\/api\/enterprise-kb\/templates\/([0-9a-f-]{36})\/([0-9a-f]{16})$/, async (req,res,packId,id) => {
   const documentId = enterpriseLibrary().findLegacySource(packId+'/'+id);
   if (!documentId) return sendJson(res,404,{ok:false,error:'原件已从企业知识库移除'});
+  enterpriseLibrary().document(documentId, 'company');
   res.writeHead(302, { Location: '/qip-real-workbench/api/enterprise-kb/files/' + encodeURIComponent(documentId), 'Cache-Control':'no-store' });
   res.end();
 });
@@ -2498,7 +2506,9 @@ route('PUT', /^\/api\/enterprise-kb\/files\/([^/]+)\/version$/, async (req,res,i
   management(req);
   const body = await readJson(req);
   if (!body || typeof body !== 'object') return sendJson(res,400,{ok:false,error:'文件版次资料无效'});
-  const document = enterpriseLibrary().setVersion(id, body);
+  const library = enterpriseLibrary();
+  library.document(id, 'company');
+  const document = library.setVersion(id, body);
   store.audit({ user:req.signer?.name || '本机使用者', plugin:'企业知识库', action:'更新文件版次',
     params:{ id, revision:document.revision, state:document.revisionState } });
   sendJson(res,200,{ok:true,document});
@@ -2534,7 +2544,7 @@ route('POST', /^\/api\/enterprise-kb\/revisions\/([a-f0-9-]{36})$/, async (req,r
 route('DELETE', /^\/api\/enterprise-kb\/files\/([^/]+)$/, async (req, res, id) => {
   management(req);
   const library = enterpriseLibrary();
-  library.document(id);
+  library.document(id, 'company');
   if (matterIntakeRun || demoCleanupBusy(1)) return sendJson(res,409,{ok:false,error:'请等当前使用知识库的操作结束后再删除'});
   if (!unreferencedFiles([id]).has(id)) return sendJson(res,409,{ok:false,error:'该文件已被业务记录、对话或报告引用，需保留原件'});
   library.removeDocument(id);
@@ -3706,17 +3716,15 @@ function searchXiaozhiKnowledge(query, selected = {}) {
   if (!terms.length) return [];
   const search = terms.join(' ');
   const library = enterpriseLibrary();
-  const profiles = new Map(companyLibrary.experts.map(({ slug, name }) => ['expert:' + slug, name]));
   const namedProducts = currentNaming().products.filter((product)=>query.includes(product));
   const product = selected.product || (namedProducts.length===1 ? namedProducts[0] : '');
   const process = selected.process || '';
-  const uploads = (selected.companyOnly ? ['company'] : ['company', 'team']).flatMap((scope) => library.search(search, scope, true, {product,process,strictScope:true})
-    .map((row) => ({
-      kind: scope === 'company' ? (row.legacyOriginal ? '体系文件参考原件' : '企业知识库') : '专家资料',
-      title: row.name, detail: [scope === 'company' ? row.folderName : profiles.get(row.scope), row.documentNumber && row.documentNumber + ' ' + row.revision,
-        row.product,row.process,row.effectiveFrom && '生效 '+row.effectiveFrom,'片段 ' + row.part].filter(Boolean).join(' · '),
-      excerpt: row.text, url: '/qip-real-workbench/api/enterprise-kb/files/' + encodeURIComponent(row.id),
-    })));
+  const uploads = library.search(search, 'company', true, {product,process,strictScope:true}).map((row) => ({
+    kind: row.legacyOriginal ? '体系文件参考原件' : '企业知识库',
+    title: row.name, detail: [row.folderName, row.documentNumber && row.documentNumber + ' ' + row.revision,
+      row.product,row.process,row.effectiveFrom && '生效 '+row.effectiveFrom,'片段 ' + row.part].filter(Boolean).join(' · '),
+    excerpt: row.text, url: '/qip-real-workbench/api/enterprise-kb/files/' + encodeURIComponent(row.id),
+  }));
   if (selected.companyOnly) return chatContext.relevantSources(uploads,terms)
     .map((row,i)=>({...row,ref:i+1,excerpt:row.excerpt.slice(0,420)}));
   const suppliers = supAll();

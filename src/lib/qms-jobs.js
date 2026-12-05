@@ -141,8 +141,9 @@ function createJobs(root, getSurvey, library, publish, getTrash = () => ({}), ge
       missing: draft.missing(sv), review: draft.reviewFields(sv),
       templateIssue: selection.issue, family: selection.family, families: selection.options,
       documentDate: word.documentDate(sv, selection.family?.code, type),
-      plan: selection.plan.map(({ id, folderId, filename, format, title, sourceDepartment, department, sourcePath, revision }) =>
-        ({ id, folderId, filename, format, title, sourceDepartment, department: department.name, sourcePath, revision })),
+      plan: selection.plan.map(({ platform,id,folderId,filename,format,title,sourceDepartment,department,sourcePath,revision }) =>
+        platform ? {sourcePath:'平台模板',folderId:null} :
+          {id,folderId,filename,format,title,sourceDepartment,department:department.name,sourcePath,revision}),
     };
   }
 
@@ -211,7 +212,9 @@ function createJobs(root, getSurvey, library, publish, getTrash = () => ({}), ge
           ? editor.applyEdits(parts,template,compiled.edits,{manual:job.type === 'manual',procedure:job.type === 'procedure',aligned:compiled.aligned})
           : prefilled.count ? prefilled.bytes : source;
         if (isWord) editor.validateSectionStructure(template,output);
-        const review = ['生成原件：' + [item.sourcePath,item.filename,item.revision && '版次 '+item.revision].filter(Boolean).join(' / ')];
+        const templateName = item.platform ? '平台模板' : item.filename;
+        const review = ['生成原件：' + (item.platform ? templateName :
+          [item.sourcePath,item.filename,item.revision && '版次 '+item.revision].filter(Boolean).join(' / '))];
         const reference = count === 0;
         review.push('检查原文 ' + compiled.checked + ' 处，按字段填入 ' + prefilled.count +
           ' 处，按原文位置调整 ' + compiled.edits.size + ' 处。');
@@ -230,8 +233,9 @@ function createJobs(root, getSurvey, library, publish, getTrash = () => ({}), ge
         const state = !compiled.complete ? 'partial' : reference ? 'reference' : 'edited';
         const doc = {
           id:'QMS-' + job.id + '-' + item.code, type:job.type, code:item.code, jobId:job.id, version:job.version,
-          title:item.title, source:state, reference, template:item.filename, model:compiled.model,
-          templateDigest:item.digest, templateSource:{id:item.id,path:item.sourcePath,revision:item.revision}, format:item.outputFormat,
+          title:item.title, source:state, reference, template:templateName, model:compiled.model,
+          templateDigest:item.digest, templateSource:item.platform ? {path:'平台模板'} :
+            {id:item.id,path:item.sourcePath,revision:item.revision}, format:item.outputFormat,
           department:item.department.name, sourceFolders:item.sourceFolders,
           createdAt:job.startedAt, surveyUpdatedAt:job.surveyUpdatedAt, review, reviewItems:compiled.unresolved,
           validationIssues:compiled.failures, manualRef,
@@ -248,11 +252,11 @@ function createJobs(root, getSurvey, library, publish, getTrash = () => ({}), ge
       for (let offset = 0; offset < plan.length; offset += 3) {
         signal.throwIfAborted();
         const batch = plan.slice(offset, offset + 3);
-        job.current = '正在编制 ' + (offset + 1) + '–' + (offset + batch.length) + ' 份 · ' + batch[0].filename;
+        job.current = '正在编制 ' + (offset + 1) + '–' + (offset + batch.length) + ' 份 · ' + batch[0].title;
         save(job);
         const pending = batch.map(async (item) => {
           const reportProgress = (done,total,label) => {
-            job.current = item.filename + ' · ' + (label || '检查原文 ' + done + '/' + total);
+            job.current = item.title + ' · ' + (label || '检查原文 ' + done + '/' + total);
             save(job);
           };
           return build(item, signal, reportProgress);

@@ -1082,3 +1082,82 @@ test('a saved Xiaozhi citation blocks manual deletion of an uncontrolled origina
   await stop();
   fs.rmSync(dir,{force:true,recursive:true});
 });
+
+test('platform templates and expert sources are hidden while generation and expert answers still work', {timeout:90000}, async (t) => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qip-platform-template-'));
+  const expertLibrary=require('../src/lib/company-library');
+  const {docxWrite,zipRead}=require('../src/lib/office');
+  const [profile]=expertLibrary.experts;
+  const seed=expertLibrary.open(dir);
+  const stream=bytes=>require('node:stream').Readable.from([bytes]);
+  const {document:expert}=await seed.upload(expertLibrary.expertFolder(profile.slug),profile.name+'资料.docx',
+    stream(docxWrite([{type:'p',text:profile.name+'讲义，匿名检验识别码 TP-7821。'}])));
+  const {document:legacy}=await seed.upload('quality-manuals','旧平台模板.docx',
+    stream(docxWrite([{type:'p',text:'旧平台原件，不参与搜索。'}])),{createdAt:'1970-01-01T00:00:00.000Z'});
+  seed.saveLegacySource(legacy.id,'old-platform/template');
+  seed.close();
+  const db=new DatabaseSync(path.join(dir,'enterprise-knowledge.db'));
+  const [platform]=require('../resources/qms-templates/manifest.json');
+  db.prepare('UPDATE documents SET legacyOriginal=1, sha=? WHERE id=?').run(platform.originalDigest,legacy.id);
+  db.close();
+
+  const {call,stop}=await serve(t,dir,true);
+  const kb=(await call('enterprise-kb')).body;
+  assert(!kb.folders.some(folder=>folder.scope!=='company'));
+  assert.deepEqual(kb.files,[]);
+  for (const {id} of [expert,legacy]) {
+    await call('enterprise-kb/files/'+id,{status:404});
+    await call('enterprise-kb/passages/'+id,{status:404});
+  }
+  assert.deepEqual(Object.keys((await call('enterprise-kb/experts')).body).sort(),['experts','ok']);
+  const hidden=expertLibrary.open(dir,{hiddenTemplateDigests:[platform.originalDigest]});
+  let receivedPrivateEvidence=false;
+  const response=await expertLibrary.answer(hidden,{async complete({user}) {
+    receivedPrivateEvidence=Boolean(JSON.parse(user).evidence.some(text=>text.includes('TP-7821')));
+    return {text:'请核对检验条件。',finishReason:'stop'};
+  }},{text:'匿名检验识别码 TP-7821'},new AbortController().signal);
+  assert(receivedPrivateEvidence);
+  assert.deepEqual(response.sources,[]);
+  assert(!response.text.includes('TP-7821'));
+  assert.deepEqual(hidden.search('旧平台原件','company'),[]);
+  hidden.close();
+
+  await call('qms/survey',{method:'POST',payload:{survey:{
+    certs:['IATF 16949','ISO 9001','ISO 14001','ISO 45001'],products:'试用轴套',documentPrefix:'PL',
+  }}});
+  for(const family of ['AAA','BBB','CCC','DDD']){
+    for(const type of ['manual','procedure']){
+      const body=(await call('qms/jobs?'+new URLSearchParams({type,family}))).body;
+      assert.equal(body.templateIssue,'');
+      assert.equal(body.family.code,family);
+      assert(body.plan.length>0 && body.plan.every(item=>item.folderId===null && item.sourcePath==='平台模板' && !item.filename && !item.id));
+    }
+  }
+  for(const type of ['manual','procedure']){
+    const {job}=(await call('qms/jobs',{method:'POST',payload:{type,family:'DDD'},status:202})).body;
+    let result;
+    for(let retry=0;retry<500;retry++){
+      result=(await call('qms/jobs/'+job.id)).body.job;
+      if (!['queued','running'].includes(result.status)) break;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    assert(['succeeded','partial'].includes(result.status),JSON.stringify(result));
+    const {rows}=(await call('qms/docs?type='+type+'&run='+job.id)).body;
+    assert(rows.length>0);
+    const [doc]=rows;
+    const preview=(await call('qms/doc/'+doc.id)).body.doc;
+    assert.match(preview.content,/平台模板/);
+    const download=(await call('qms/doc/'+doc.id+'/docx',{binary:true})).body;
+    assert(zipRead(download)['word/document.xml']);
+    assert(Object.values(zipRead((await call('qms/jobs/'+job.id+'/zip',{binary:true})).body)).some(file=>file.equals(download)));
+  }
+  const uploaded=(await call('enterprise-kb/files?'+new URLSearchParams({name:'DDD 企业手册.docx',folderId:'quality-manuals'}),{
+    method:'POST',payload:docxWrite([{type:'p',text:'企业自己的生效手册。'}]),status:201,
+  })).body.document;
+  const selected=(await call('qms/jobs?type=manual&family=DDD')).body;
+  assert.deepEqual(selected.plan.map(item=>item.id),[uploaded.id]);
+  assert.deepEqual((await call('enterprise-kb')).body.files.map(item=>item.id),[uploaded.id]);
+
+  await stop();
+  fs.rmSync(dir,{recursive:true,force:true});
+});
