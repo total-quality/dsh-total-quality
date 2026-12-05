@@ -22,9 +22,6 @@
 .qip-audit td { overflow-wrap:anywhere; }
 .mobile-help { display:grid; gap:12px; color:#344e70; line-height:1.65; }
 #qipMobileMenuButton { display:none; }
-.wb-notice { display:grid; gap:8px; margin:0 0 8px; padding:10px; border:1px solid #dbe6f8; border-radius:8px; }
-.wb-notice p { margin:3px 0; overflow-wrap:anywhere; }
-#wbNotices.has-notices { color:#9b2639; background:#fff0f1; border-color:#f4cbd1; }
 #qip-model-policy { display:grid; gap:12px; }
 #qip-model-policy label { display:grid; gap:5px; }
 

@@ -103,7 +103,6 @@ global.Scale = {
       content.scrollTop = 0;
       decorateFooter();
       if (def.mount) def.mount();
-      void global.WorkbenchNotices?.refresh();
     } catch (e) {
       if (request !== pageRequest) return;
       console.error(e);
