@@ -32,14 +32,14 @@
 
 ## 快速上手
 
-1. 在 [发布页](https://github.com/total-quality/dsh-total-quality/releases/latest) 下载 `qip-real-workbench-2.0.53.tgz`，添加到 DeepSeek Harness 的 Web 插件配置。装好后打开侧栏 **「全质开源质量平台」**。
+1. 在 [发布页](https://github.com/total-quality/dsh-total-quality/releases/latest) 下载 `qip-real-workbench-2.0.54.tgz`，添加到 DeepSeek Harness 的 Web 插件配置。装好后打开侧栏 **「全质开源质量平台」**。
 2. 首次打开可选择「开始使用」建立空白台账，或在试用环境选择「体验示例」。在「我 → 企业设置」录入公司、车间和产品，再从数据管理下载导入模板。
 3. 验证最小流程时，先上报一条异常，打开事项详情，核对责任人、证据和进度。操作路径见[工作台使用与数据迁移](docs/enterprise-onboarding.md)。
 
 DSH Web 版可以直接安装：
 
 ```sh
-dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.53/qip-real-workbench-2.0.53.tgz
+dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.54/qip-real-workbench-2.0.54.tgz
 ```
 
 [完整安装说明](安装说明.md) · [本地开发和自检](CONTRIBUTING.md)
