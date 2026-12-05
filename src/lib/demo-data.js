@@ -8,6 +8,11 @@ const { seedSme } = require('../data/seed-sme');
 const main = ['issues', 'projects', 'measurements', 'spcChars', 'knowledge', 'defects', 'qrqc', 'workflows', 'todos', 'benefits', 'members'];
 const supplier = ['suppliers', 'scars'];
 const rd = ['rdprojects', 'dfmea', 'trialRuns', 'designIssues', 'relTests'];
+const rdProjectExamples = new Map([
+  ['RDP-001', { name: '产品甲二代·轻量化外壳', number: 1 }],
+  ['RDP-002', { name: '产品乙·带防错线束总成', number: 2 }],
+  ['RDP-003', { name: '产品甲·快装卡扣改型', number: 3 }],
+]);
 const collections = [...main, ...supplier, ...rd];
 const names = {
   issues: '质量问题', projects: '改进项目', measurements: 'SPC 测量', spcChars: 'SPC 特性',
@@ -26,6 +31,27 @@ function fixture(scale, date, extras) {
   (scale === 'sme' ? seedSme : seed)(sample, date);
   if (extras) extras(sample, date);
   return sample.db;
+}
+
+function numberRdExamples(store, projectName, reserved = []) {
+  const projects = store.col('rdprojects').all();
+  const used = new Set([...reserved, ...projects.map(({ name }) => name)]);
+  const records = store.db.meta.demoRecords || {};
+  let next = rdProjectExamples.size;
+  let changed = false;
+  const numbered = projects.map((row) => {
+    const example = rdProjectExamples.get(row.id);
+    if (!example || row.name !== example.name) return row;
+    let name = projectName(example.number);
+    while (used.has(name)) name = projectName(++next);
+    used.add(name);
+    const updated = { ...row, name };
+    const key = keyOf('rdprojects', row);
+    if (records[key] === hash(row)) records[key] = hash(updated);
+    changed = true;
+    return updated;
+  });
+  if (changed) store.replace('rdprojects', numbered);
 }
 
 // Old seeders never wrote provenance. Require an exact match to the original content and seed time.
@@ -192,4 +218,4 @@ function prune(db) {
   for (const key of Object.keys(records)) if (!existing.has(key)) delete records[key];
 }
 
-module.exports = { names, legacyMatches, load, preview, remove, prune };
+module.exports = { names, rdProjectExamples, numberRdExamples, legacyMatches, load, preview, remove, prune };

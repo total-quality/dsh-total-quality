@@ -2159,6 +2159,17 @@ function addSampleModules(target, date) {
   sqmSeed(target, date);
   rdSeed(target, date.getTime());
 }
+function addNumberedSampleModules(target, date) {
+  addSampleModules(target, date);
+  demoData.numberRdExamples(target, rdProjectName, rdP().map(({ name }) => name));
+}
+function migrateRdExampleNames() {
+  if (store.db.meta.rdExampleNamesNumbered) return;
+  store.transaction(() => {
+    demoData.numberRdExamples(store, rdProjectName);
+    store.db.meta.rdExampleNamesNumbered = true;
+  });
+}
 function removeCollections(collections) {
   const removed = {};
   for (const key of collections) {
@@ -2182,7 +2193,7 @@ route('POST', /^\/api\/data\/(?:demo|reset)$/, async (req, res) => {
   if (demoCleanupPending()) return sendJson(res, 409, { ok: false, error: '请等示例自动清理完成后重试' });
   const result = store.transaction(() => {
     demoData.prune(store.db);
-    const { seeded, skipped } = demoData.load(store, currentScale(), addSampleModules, demoPlan().candidates);
+    const { seeded, skipped } = demoData.load(store, currentScale(), addNumberedSampleModules, demoPlan().candidates);
     store.db.meta.workspaceWelcome = false;
     if (Object.keys(seeded).length) store.audit({ user:req.signer?.name || '本机使用者', plugin:'数据管理', action:'载入示例数据', params:seeded });
     return { seeded, skipped };
@@ -2416,6 +2427,7 @@ route('POST', /^\/api\/backups\/restore\/([a-f0-9-]+)$/, async (req,res,id) => {
   backupReady();
   const restored = businessBackups.restore(id,null,[],
     {passphrase:input.passphrase,restoreIdentity:false});
+  migrateRdExampleNames();
   migrateChatOwnership(true);
   await qmsTemplates.migrateLegacy();
   sendJson(res,200,{ok:true,...restored});
@@ -4032,9 +4044,9 @@ function rdOverview() {
 function rdSeed(target, now) {
   const iso = (n) => new Date(now + n * 86400000).toISOString();
   const projects = [
-    { id: 'RDP-001', name: '产品甲二代·轻量化外壳', model: '产品甲', customer: '甲方客户（主机厂二级）', stage: 'D3 过程开发', stageIndex: 2, gate: '待评审', owner: '赵大勇', startAt: iso(-70), dueAt: iso(25), progress: 55, note: '客户要求减重 8%，冲压改 0.8mm 高强钢' },
-    { id: 'RDP-002', name: '产品乙·带防错线束总成', model: '产品乙', customer: '乙方客户', stage: 'D4 试产验证', stageIndex: 3, gate: '需整改', owner: '陈立', startAt: iso(-120), dueAt: iso(-3), progress: 78, note: '试产发现端子退针，需先整改再量产' },
-    { id: 'RDP-003', name: '产品甲·快装卡扣改型', model: '产品甲', customer: '内部降本', stage: 'D2 设计开发', stageIndex: 1, gate: '通过', owner: '孙鹏', startAt: iso(-30), dueAt: iso(45), progress: 30, note: '目标单件成本降 0.8 元' },
+    { id: 'RDP-001', name: demoData.rdProjectExamples.get('RDP-001').name, model: '产品甲', customer: '甲方客户（主机厂二级）', stage: 'D3 过程开发', stageIndex: 2, gate: '待评审', owner: '赵大勇', startAt: iso(-70), dueAt: iso(25), progress: 55, note: '客户要求减重 8%，冲压改 0.8mm 高强钢' },
+    { id: 'RDP-002', name: demoData.rdProjectExamples.get('RDP-002').name, model: '产品乙', customer: '乙方客户', stage: 'D4 试产验证', stageIndex: 3, gate: '需整改', owner: '陈立', startAt: iso(-120), dueAt: iso(-3), progress: 78, note: '试产发现端子退针，需先整改再量产' },
+    { id: 'RDP-003', name: demoData.rdProjectExamples.get('RDP-003').name, model: '产品甲', customer: '内部降本', stage: 'D2 设计开发', stageIndex: 1, gate: '通过', owner: '孙鹏', startAt: iso(-30), dueAt: iso(45), progress: 30, note: '目标单件成本降 0.8 元' },
   ];
   const dfmea = [
     { id: 'DFM-0001', projectId: 'RDP-001', item: '外壳冲压', func: '外形尺寸与装配配合', failure: '回弹导致尺寸超差', cause: '高强钢屈服强度波动 / 模具间隙不足', effect: '装配间隙超差，客户投诉', s: 7, o: 5, d: 4, rpn: 140, action: '增加模内整形工步；来料屈服强度按批抽检', owner: '赵大勇', dueAt: iso(10), status: '处理中' },
@@ -4081,11 +4093,12 @@ function rdNumberLabel(number) {
     digit === '0' ? '零' : digits[Number(digit)] + ['','十','百','千'][values.length - index - 1])
     .join('').replace(/零+/g, '零').replace(/零$/, '').replace(/^一十/, '十');
 }
+const rdProjectName = (number) => '研发项目' + rdNumberLabel(number);
 function nextRdName() {
   const names = new Set(rdP().map(({name}) => name));
   let number = Number(store.getSetting('rdqProjectNumber', 0)) || 0;
   let name;
-  do { name = '研发项目' + rdNumberLabel(++number); } while (names.has(name));
+  do { name = rdProjectName(++number); } while (names.has(name));
   return { name, number };
 }
 function rdLibraryKey(id) {
@@ -4613,7 +4626,8 @@ function init() {
     qmsJobs.recover();
     const firstRun = store.needsInitialization();
     const interrupted = store.col('pendingActions').find((row) => row.status === 'executing');
-    if (firstRun || store.needsMigration || !store.db.meta.countsValidated || !store.db.meta.demoRecords || interrupted.length) store.transaction(() => {
+    if (firstRun || store.needsMigration || !store.db.meta.countsValidated || !store.db.meta.demoRecords ||
+        !store.db.meta.rdExampleNamesNumbered || interrupted.length) store.transaction(() => {
       if (firstRun) {
         const defaults = require('./src/data/seed').defaultSettings();
         defaults.org = { company: DEFAULT_NAMING.company, dept: DEFAULT_NAMING.dept };
@@ -4641,6 +4655,7 @@ function init() {
         store.db.meta.countsValidated = 1;
       }
       store.db.meta.demoRecords ||= firstRun ? {} : demoData.legacyMatches(store.db, scale, addSampleModules);
+      migrateRdExampleNames();
       for (const action of interrupted) {
         store.col('pendingActions').update(action.id, { status: 'failed', result: '应用重启，执行结果需人工核对' });
       }

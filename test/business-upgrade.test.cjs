@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { createInterface } = require('node:readline');
@@ -993,6 +993,45 @@ test('R&D and supplier material libraries keep defaults, ownership, backups and 
   assert((await call(ap+'/files/'+file.id,{binary:true})).body.equals(bytes));
 });
 
+
+test('R&D example names are numbered on load and on upgrade without replacing custom names', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qip-rd-example-names-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const initial = await serve(t, dir);
+  await initial.call('data/demo', { method: 'POST' });
+  const { rows, nextProjectName } = (await initial.call('rdq/projects')).body;
+  assert.deepEqual(rows.map(({ name }) => name), ['研发项目一', '研发项目二', '研发项目三']);
+  assert.equal(nextProjectName, '研发项目四');
+  await initial.stop();
+
+  const fixture = new Store();
+  await fixture.init(dir, { scale: 'sme' });
+  const digest = (row) => createHash('sha256').update(JSON.stringify(row)).digest('hex');
+  fixture.transaction(() => {
+    const projects = fixture.col('rdprojects').all();
+    const legacy = { ...projects[0], name: '产品甲二代·轻量化外壳' };
+    fixture.replace('rdprojects', [legacy, { ...projects[1], name: '客户自定义项目' }, projects[2],
+      { id: 'RDP-CUSTOM', name: '研发项目一' }]);
+    fixture.db.meta.demoRecords['rdprojects/RDP-001'] = digest(legacy);
+    delete fixture.db.meta.rdExampleNamesNumbered;
+  });
+  fixture.persist.close();
+
+  const upgraded = await serve(t, dir);
+  const list = (await upgraded.call('rdq/projects')).body.rows;
+  assert.deepEqual(list.map(({ id, name }) => [id, name]), [
+    ['RDP-001', '研发项目四'], ['RDP-002', '客户自定义项目'], ['RDP-003', '研发项目三'], ['RDP-CUSTOM', '研发项目一'],
+  ]);
+  const { project, dfmea } = (await upgraded.call('rdq/project/RDP-001')).body;
+  assert.equal(project.updatedAt, rows[0].updatedAt);
+  assert(dfmea.some((record) => record.projectId === 'RDP-001'));
+  await upgraded.stop();
+
+  const saved = new Store();
+  await saved.init(dir, { scale: 'sme' });
+  assert.equal(saved.db.meta.demoRecords['rdprojects/RDP-001'], digest(saved.col('rdprojects').get('RDP-001')));
+  saved.persist.close();
+});
 
 test('8D advances only after approval of current D5 and RDQ reopens changed rejected trials for review', async(t)=>{
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'qip-scenario-states-'));
