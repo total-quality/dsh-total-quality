@@ -10,14 +10,15 @@ const origin = 'http://127.0.0.1:3080';
 const channel = 'qip-workbench-update';
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function browser(manager, fetch) {
+function browser(manager, fetch, bundleId = 'dsh-total-quality') {
+  const bundle = source.replace("}))('qip-real-workbench')", `}))('${bundleId}')`);
   const events = new Set();
   let activate, render, mount, plugin, allowed = false;
   const frame = { contentDocument: { location: { pathname: '/qip-real-workbench/' } } };
   const messages = [];
   frame.contentWindow = { postMessage: (message) => messages.push(message) };
   const window = {
-    __ModuleLoader__: { load: ({ factory }) => { plugin = factory(() => React); } },
+    __ModuleLoader__: { load: ({ id, factory }) => { assert.equal(id, bundleId); plugin = factory(() => React); } },
     location: { origin },
     addEventListener: (name, listener) => events.add(listener),
     removeEventListener: (name, listener) => events.delete(listener),
@@ -29,7 +30,7 @@ function browser(manager, fetch) {
     useState: (init) => [init()],
     useLayoutEffect: effect => { mount = effect; },
   };
-  vm.runInNewContext(source, { window, fetch, AbortController });
+  vm.runInNewContext(bundle, { window, fetch, AbortController });
   plugin.apply({
     inject: (_, callback) => callback({ remote: { pluginManager: manager }, remoteAccess: {
       whenAccess(action, start) { assert.equal(action, 'pluginManager/listBundles'); activate = start; },
@@ -115,12 +116,12 @@ test('failed checks and up-to-date packages keep the button hidden', async () =>
 
 test('tarball installs get their release link without invoking npm updates', async () => {
   const app = browser({
-    listVersions: async () => ({ ok: true, value: { status: 'refused', problem: 'not-updatable' } }),
+    listVersions: () => assert.fail('a tarball install does not query another installed npm package'),
     updateBundle: () => assert.fail('local package cannot use the npm updater'),
   }, async url => {
     assert.equal(url, '/qip-real-workbench/api/plugin-update/release');
     return { ok: true, json: async () => ({ update: { from: '2.0.55+local.4', to: '2.0.56' } }) };
-  });
+  }, 'qip-real-workbench');
   app.login();
   const close = app.open();
   app.send('read');

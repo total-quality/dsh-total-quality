@@ -6,14 +6,13 @@
  * 这里用同源 iframe 承载：样式/脚本完全隔离，不与 Harness 抢全局，
  * 应用里的 fetch('/qip-real-workbench/api/...')、SSE、文件下载都按浏览器同源正常工作。
  */
-window.__ModuleLoader__.load({
-  id: 'qip-real-workbench',
+;((bundleId) => window.__ModuleLoader__.load({
+  id: bundleId,
   factory: (require) => {
     const React = require('react')
     const h = React.createElement
     const BASE = '/qip-real-workbench'
     const UPDATE_CHANNEL = 'qip-workbench-update'
-    const NPM_PACKAGE = 'dsh-total-quality'
 
     // DSH 入口名与企业品牌相互独立。
     const title = '全质开源质量平台'
@@ -38,15 +37,14 @@ window.__ModuleLoader__.load({
     }
 
     async function findUpdate(manager, signal) {
-      const answer = await manager.listVersions(NPM_PACKAGE, {}, signal)
-      if (!answer.ok) return null
-      const result = answer.value
-      if (result.status === 'listed') {
+      if (bundleId === 'dsh-total-quality') {
+        const answer = await manager.listVersions(bundleId, {}, signal)
+        if (!answer.ok || answer.value.status !== 'listed') return null
+        const result = answer.value
         const latest = result.versions.find(version => version.bundle && !version.incompatible &&
           !version.prerelease && !version.deprecated)
         return latest ? { from: result.installed, to: latest.version, registry: result.registry, mode: 'npm' } : null
       }
-      if (result.problem !== 'not-updatable') return null
       const response = await fetch(BASE + '/api/plugin-update/release', { signal })
       if (!response.ok) return null
       const { update } = await response.json()
@@ -96,7 +94,7 @@ window.__ModuleLoader__.load({
           show({ status: 'updating', from, to, mode })
           let status = 'failed'
           try {
-            const answer = await current.manager.updateBundle(NPM_PACKAGE, to, { registry })
+            const answer = await current.manager.updateBundle(bundleId, to, { registry })
             const application = answer.ok && answer.value.result?.application
             if (['applied', 'restart-required', 'overridden'].includes(application)) {
               current.candidate = undefined
@@ -196,6 +194,6 @@ window.__ModuleLoader__.load({
       },
     }
   },
-})
+}))('qip-real-workbench')
 
 

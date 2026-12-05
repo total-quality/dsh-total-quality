@@ -42,6 +42,10 @@ node 自检.cjs
 
 约定：文案用中文、不要出现具体车企/品牌等第三方名称；数据口径（公司/部门/车间/产品）一律走「初始设置」，不要在代码里写死。
 
+发布 npm 包时，将打包目录中的 `package.json` 包名、`cordis.patch.yml` 的 `name` 和
+`client.js` 最后传入的模块名统一改为 `dsh-total-quality`。工作台入口 ID 继续使用
+`qip-real-workbench`，GitHub 安装包继续使用原来的包名和模块名。
+
 ## 5. 许可
 
 提交即表示您同意以 [MIT](LICENSE.md) 许可发布您的贡献。
