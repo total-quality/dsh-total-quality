@@ -89,7 +89,7 @@
         ${['released','withdrawn','cancelled'].includes(file.revisionState) ? '' : button('删除', 'removeFile', file.id, 'btn btn-sm ek-danger')}</div></article>`;
     }).join('');
     return `
-      <div class="ek-toolbar"><span>归档体系文件、产品资料、工艺资料和专家资料</span><div class="ek-actions"><a class="btn btn-sm" href="#remoteKnowledge">远程知识库</a> ${button('问问题', 'openAsk', '', 'btn btn-sm')}</div></div>
+      <div class="ek-toolbar"><span>归档体系文件、产品资料、工艺资料和专家资料</span><div class="ek-actions">${button('问问题', 'openAsk', '', 'btn btn-sm')}</div></div>
       <div class="ek-grid">
         <section class="ek-panel"><header>文件分类</header><div class="ek-panel-list">${groups}</div></section>
         <section class="ek-panel"><header><span>${esc(branch.name)}</span>${canEdit ? button('+ 新建子目录', 'newFolder', current.id) : ''}</header>

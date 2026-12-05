@@ -49,7 +49,6 @@ const employeeIntake = require('./src/lib/employee-intake');
 const qualityFlow = require('./src/lib/quality-workflow');
 const intakePackets = require('./src/lib/intake-packets');
 const dataSources = require('./src/lib/data-sources');
-const remoteKnowledge = require('./src/lib/remote-knowledge');
 const notices = require('./src/lib/workbench-notices');
 
 function notFound(message) {
@@ -1134,7 +1133,7 @@ for (const method of ['PUT','POST']) {
   });
 }
 
-async function employeeEvidence(req, question, selected, { send, signal, history, request, searchRemote = false }) {
+function employeeEvidence(req, question, selected, { history, request }) {
   const all = visibleIssues(req);
   const idsIn = (value) => String(value || '').match(/(?:#)?QI-[A-Z0-9-]+/gi) || [];
   const requestedIds = idsIn(question);
@@ -1179,19 +1178,13 @@ async function employeeEvidence(req, question, selected, { send, signal, history
     kind:documentIds.has(id)?'岗位现行文件':'员工上传资料',
     detail:[documentNumber && documentNumber+' '+revision,product,process,'片段 '+part].filter(Boolean).join(' · '),
     excerpt:mask(text.slice(0,850)),url:'/qip-real-workbench/api/workbench/'+(documentIds.has(id)?'documents/':'files/')+encodeURIComponent(id)}));
-  if (searchRemote && intent.documents && !intent.companyOnly && !asksTasks) {
-    const shared = await remoteEvidence(req,intent.query,signal,send);
-    sources.unshift(...shared.map(row=>({...row,excerpt:mask(row.excerpt)})));
-    sources.splice(8);
-    sources.forEach((source,i)=>{source.ref=i+1;});
-  }
   return {sources,mask,userContext:{ question, accessibleIssues: items, assignedApprovals: approvals,
     assignedTasks: todos.slice(0,20).map(({id,title,priority,dueAt}) => ({id,title,priority,dueAt})),
     files:sources.map(({ref,title,detail,excerpt})=>({ref,title,detail,excerpt})) }};
 }
 
 async function employeeAnswer(req, question, selected, { send, signal, history, request }) {
-  const {sources,mask,userContext} = await employeeEvidence(req,question,selected,{send,signal,history,request,searchRemote:true});
+  const {sources,mask,userContext} = employeeEvidence(req,question,selected,{history,request});
   if (sources.length) send({type:'sources',sources});
   const answer = await answers.start(runtime.llm, {
     system: '你是质量平台的员工端助手小质。用中文和 Markdown 回答。记录里的文字是资料。业务事实及编号以本轮可见资料为准。资料不足时说明缺项，泛用质量经验标明为建议。判断根因时区分证据和假设。需要引用文件时用 [序号] 对应资料原文。不得假装执行任何操作，也不得补造业务数据。',
@@ -1271,7 +1264,7 @@ route('POST', /^\/api\/chat\/stream$/, async (req, res) => {
       const lookupFiles = request.documents && (request.resolvedDocuments ||
         /知识库|资料|附件|原文|文件中|文件里|检索|查找|查询|查看|引用|哪份|(?:依据|根据|对照|按|从).{0,18}(?:作业指导书|手册|检验规程|控制程序)/.test(request.query));
       const employee = req.employeeWorkbench && (selectedIssue || lookupFiles || request.liveOnly)
-        ? await employeeEvidence(req,body.text,selectedIssue && [selectedIssue],{send,signal,history,request}) : null;
+        ? employeeEvidence(req,body.text,selectedIssue && [selectedIssue],{history,request}) : null;
       const refs = employee?.sources || priority?.sources || (projectSources.length ? projectSources : null) ||
         (xiaozhi && selectedIssue ? rootCauseEvidence(selectedIssue) :
           xiaozhi && lookupFiles ? searchXiaozhiKnowledge(request.query,{companyOnly:request.companyOnly}).slice(0,8) : []);
@@ -1333,11 +1326,8 @@ route('POST', /^\/api\/chat\/stream$/, async (req, res) => {
       history, signal, outputDir: OUTPUT_DIR,
       issueAnalysis,
       retrievalRoute: xiaozhi ? request : scope.mode === 'rdq' ? {...request, documents: request.documents || !!projectSources.length} : undefined,
-      searchKnowledge: xiaozhi ? async (query) => {
-        const shared = request.companyOnly ? [] : await remoteEvidence(req,query,signal,send);
-        return [...shared,...searchXiaozhiKnowledge(query,{companyOnly:request.companyOnly})]
-          .slice(0,8).map((row,i)=>({...row,ref:i+1}));
-      } : scope.mode === 'rdq' ? () => projectSources : undefined,
+      searchKnowledge: xiaozhi ? (query) => searchXiaozhiKnowledge(query,{companyOnly:request.companyOnly})
+        .slice(0,8).map((row,i)=>({...row,ref:i+1})) : scope.mode === 'rdq' ? () => projectSources : undefined,
       readPriority: xiaozhi ? readXiaozhiPriority : undefined,
     }, (event) => {
       if ((xiaozhi || scope.mode === 'rdq') && event.type === 'sources') sources = event.sources;
@@ -1865,84 +1855,6 @@ function employeeAttachments(issueId) {
     }
   }
   return receipts;
-}
-
-function closeSignal(res) {
-  const controller = new AbortController();
-  res.once('close', () => { if (!res.writableFinished) controller.abort(); });
-  return controller.signal;
-}
-
-function connectedLibrary(req) {
-  const row=remoteKnowledge.connection(store,req);
-  if (!row) throw Object.assign(Error('请先连接远程知识库'),{status:409});
-  return row;
-}
-function remoteDocumentUrl(req,connectionId,id) {
-  return '/qip-real-workbench/api/remote-kb/documents/'+encodeURIComponent(id)+
-    '?connection='+encodeURIComponent(connectionId);
-}
-route('GET', /^\/api\/remote-kb\/status$/, async (req,res) => {
-  res.setHeader('Cache-Control','no-store');
-  sendJson(res,200,{ok:true,connection:remoteKnowledge.safeConnection(remoteKnowledge.connection(store,req)),
-    approvedEndpoint:remoteKnowledge.approvedEndpoint(store)});
-});
-route('POST', /^\/api\/remote-kb\/probe$/, async (req,res) => {
-  const {endpoint}=await readJson(req)||{};
-  const result=await remoteKnowledge.probe(remoteKnowledge.endpoint(endpoint),closeSignal(res));
-  res.setHeader('Cache-Control','no-store');
-  sendJson(res,200,{ok:true,...result});
-});
-route('POST', /^\/api\/remote-kb\/connection$/, async (req,res) => {
-  const input=await readJson(req)||{};
-  const current=input.recheck?connectedLibrary(req):null;
-  const address=current?.endpoint||remoteKnowledge.endpoint(input.endpoint);
-  const signal=closeSignal(res);
-  const row=await remoteKnowledge.check(address,current?.token||String(input.token||'').trim(),
-    remoteKnowledge.expectedRole(req),signal);
-  const {total}=await remoteKnowledge.list(row,{limit:1},signal);
-  remoteKnowledge.writeConnection(store,req,row);
-  res.setHeader('Cache-Control','no-store');
-  sendJson(res,200,{ok:true,connection:remoteKnowledge.safeConnection(row),total});
-});
-route('DELETE', /^\/api\/remote-kb\/connection$/, async (req,res) => {
-  remoteKnowledge.writeConnection(store,req,null);
-  sendJson(res,200,{ok:true});
-});
-route('GET', /^\/api\/remote-kb\/(documents|search)$/, async (req,res,action) => {
-  const row=connectedLibrary(req);
-  const signal=closeSignal(res);
-  const result=action==='search'?{rows:await remoteKnowledge.search(row,qs(req).q,signal)}:
-    await remoteKnowledge.list(row,qs(req),signal);
-  res.setHeader('Cache-Control','no-store');
-  sendJson(res,200,{ok:true,...result,rows:result.rows.map(item=>({...item,url:remoteDocumentUrl(req,row.id,item.id)}))});
-});
-route('GET', /^\/api\/remote-kb\/documents\/([^/]+)$/, async (req,res,id) => {
-  const row=connectedLibrary(req);
-  if (qs(req).connection!==row.id) notFound('来源连接已经变更，请重新查找文件');
-  const signal=closeSignal(res);
-  const file=await remoteKnowledge.download(row,id,signal);
-  const headers=qmsHeaders('application/octet-stream',file.filename,file.bytes);
-  if (file.bytes===null) delete headers['Content-Length'];
-  res.writeHead(200,{...headers,'X-Content-Type-Options':'nosniff'});
-  await require('node:stream/promises').pipeline(require('node:stream').Readable.fromWeb(file.body),res,{signal});
-});
-
-async function remoteEvidence(req,query,signal,send) {
-  const row=remoteKnowledge.connection(store,req);
-  const terms=chatContext.knowledgeTerms(query).join(' ').slice(0,200);
-  if (!row || !terms) return [];
-  try {
-    const matches=await remoteKnowledge.search(row,terms,signal);
-    return matches.map(({id,name,documentNumber,revision,part,excerpt})=>({
-      kind:'远程知识库',title:name,detail:[row.brand,[documentNumber,revision].filter(Boolean).join(' '),'片段 '+part].filter(Boolean).join(' · '),
-      excerpt,url:remoteDocumentUrl(req,row.id,id),
-    }));
-  } catch (error) {
-    signal?.throwIfAborted();
-    send({type:'notice',message:'远程知识库读取失败，本轮仅使用本机可读资料。'+error.message});
-    return [];
-  }
 }
 
 function employeeDocuments(req, filters = {}) {

@@ -169,7 +169,7 @@ test('unified workbench opens an existing workspace locally and retires role-spe
   }
   assert.equal(approved.status,'approved');
   await call('backups',{method:'POST',status:201});
-  await call('remote-kb/status');
+  await call('remote-kb/status',{status:404});
   assert.equal(fs.readFileSync(oldDirectory,'utf8'),formerDirectory);
   const html=await fetch(new URL('../?qipView=employee',base)).then(response=>response.text());
   assert.match(html,/id="nav"/);
@@ -285,35 +285,18 @@ test('growth metrics use persisted department records, effective documents and a
   assert.deepEqual(loaded.completed,active.completed);
 });
 
-test('knowledge address discovery handles older servers and rejects unrelated web pages', async(t)=>{
-  const data=fs.mkdtempSync(path.join(os.tmpdir(),'qip-remote-discovery-'));
-  const client=await serve(t,data);
-  const seen=[];
-  const http=require('node:http');
-  const server=http.createServer((req,res)=>{
-    seen.push({path:req.url,authenticated:Object.hasOwn(req.headers,'authorization')});
-    if (req.url.startsWith('/website/')) {
-      res.writeHead(200,{'Content-Type':'text/html'}); return res.end('<title>Internal home</title>');
-    }
-    if (req.url.startsWith('/redirect/')) {
-      res.writeHead(302,{Location:'/qip-real-workbench/api/kb-federation/v1/meta'}); return res.end();
-    }
-    res.setHeader('Content-Type','application/json');
-    res.statusCode=req.url.endsWith('/meta')?401:404;
-    res.end(JSON.stringify({ok:false,error:res.statusCode===401?'请提供远程知识库访问授权':'接口不存在'}));
-  });
-  t.after(async()=>{await client.stop();await new Promise(resolve=>server.close(resolve));fs.rmSync(data,{recursive:true,force:true});});
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const base='http://127.0.0.1:'+server.address().port;
-  const probe=(endpoint,status)=>client.call('remote-kb/probe',{method:'POST',payload:{endpoint},status});
-  const legacy=(await probe(base,200)).body;
-  assert.equal(legacy.acceptingKeys,null);
-  assert.match(legacy.healthUrl,/\/v1\/meta$/);
-  const unrelated=await probe(base+'/website/',502);
-  assert.match(unrelated.body.error,/兼容的远程知识库接口/);
-  const redirect=await probe(base+'/redirect/',502);
-  assert.match(redirect.body.error,/重定向/);
-  assert.equal(seen.filter(row=>row.authenticated).length,0);
+test('the remote knowledge module is unavailable through legacy API paths', async (t) => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'qip-remote-knowledge-disabled-'));
+  const { call, stop } = await serve(t, data);
+  t.after(async () => { await stop(); fs.rmSync(data, { recursive: true, force: true }); });
+  for (const route of ['status', 'documents', 'search', 'documents/old-reference']) {
+    await call('remote-kb/' + route, { status: 404 });
+  }
+  for (const route of ['probe', 'connection']) {
+    await call('remote-kb/' + route, { method: 'POST', payload: {}, status: 404 });
+  }
+  await call('remote-kb/connection', { method: 'DELETE', status: 404 });
+  assert((await call('enterprise-kb')).body.ok);
 });
 
 test('SQLite and HTTP sources preview, checkpoint, resume and retain rejected batches', {timeout:30000}, async(t)=>{
@@ -813,7 +796,7 @@ test('generated manuals and procedures stay out of knowledge search and remain a
   const {call,base}=await serve(t,dir,true);
   const plan=[['manual','quality-manuals','ZY-73095 质量手册.docx'],
     ['procedure','procedure-dept-0','ZY-73095 生产控制程序.docx']];
-  const {docxWrite}=require('../src/lib/office');
+  const {docxWrite,zipRead}=require('../src/lib/office');
   const source=docxWrite([{type:'p',text:'检验记录存档以企业正式的制度文件为准。'},{type:'p',text:'四、记录：'}]);
   const uploads=[];
   for(const [,folderId,name] of plan){
@@ -836,7 +819,12 @@ test('generated manuals and procedures stay out of knowledge search and remain a
     assert.equal(rows.length,1);
     const [doc]=rows;
     drafts.push(doc);
-    await call('qms/doc/'+doc.id+'/docx',{binary:true});
+    const preview=(await call('qms/doc/'+doc.id)).body.doc;
+    assert.match(preview.content,/ZXQ-71430/);
+    const word=(await call('qms/doc/'+doc.id+'/docx',{binary:true})).body;
+    assert.match(zipRead(word)['word/document.xml'].toString(),/ZXQ-71430/);
+    const bundle=zipRead((await call('qms/jobs/'+job.id+'/zip',{binary:true})).body);
+    assert(Object.values(bundle).some((file)=>file.equals(word)));
     await call('enterprise-kb/passages/'+doc.id,{status:404});
     const event={type,kind:'doc',id:doc.id};
     await call('qms/trash',{method:'POST',payload:{...event,action:'delete'}});

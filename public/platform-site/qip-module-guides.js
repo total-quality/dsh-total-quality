@@ -60,10 +60,10 @@ const qipModuleGuides = {
     },
     {
       "id": "mobile",
-      "title": "窄屏布局",
+      "title": "移动端适配",
       "group": "start",
-      "search": "窄屏布局 顶部菜单 浏览事项 资料 审批 小质",
-      "html": "<div><h3>窄屏布局</h3><p class=\"guide-path\">全质工作台 → 顶部菜单</p><p>工作台会随窗口宽度调整导航和内容区域。</p><ol class=\"article-steps\"><li>在运行 DSH 的电脑上从侧栏打开全质平台。</li><li>窗口较窄时，点顶部「菜单」打开事项、企业知识库或系统设置。</li><li>点右上角「小质」打开适合窄屏的对话面板。</li></ol></div>"
+      "search": "移动端适配 手机预览 窄屏布局 顶部菜单 浏览事项 资料 审批 小质",
+      "html": "<div><h3>移动端适配</h3><p class=\"guide-path\">帮助 → 移动端适配</p><p>查看驾驶舱、小质、现场报问题、待办和个人工作区在手机上的六屏示意。</p><ol class=\"article-steps\"><li>在手机浏览器打开可访问的 DSH Web 地址，再打开全质插件。</li><li>点顶部「菜单」打开事项、企业知识库或系统设置。</li><li>点顶部「小质」打开窄屏对话面板。</li></ol></div>"
     },
     {
       "id": "audit",

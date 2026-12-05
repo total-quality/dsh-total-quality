@@ -236,7 +236,6 @@ global.Scale = {
       };
     },
     ...QualityWorkflow.actions,
-    ...RemoteKnowledge.actions,
     /* ---------- 今天 / 小质 / 事项 ---------- */
     toggleXiaozhi: () => global.XiaoZhi.toggle(),
     openXiaozhi: () => global.XiaoZhi.open(),
@@ -1109,6 +1108,12 @@ global.Scale = {
         <b>6. 六大业务插件核心接口</b>：<code>getMeasureData / getScrapLine / getTraceByVIN / getBatchByWorkstation</code>（MES）、<code>getBOM / getBatch / getSupplier / getCost</code>（ERP）、<code>startWorkflow / pushTodo / getOrgTree</code>（OA）、<code>submitBenefit / getVerifiedBenefit</code>（FIN）、<code>getControlChart / getRuleViolations / getCpk</code>（SPC）、<code>getDefects / getImageResult</code>（AQI）。
       </div>`,
     }),
+    mobileGuide: () => modal({
+      width:'narrow', title:'移动端说明',
+      body:'<p>在手机浏览器中打开可访问的 DSH Web 地址，进入全质插件。窄屏下通过顶部「菜单」进入各页面。</p>' +
+        '<p>预览中的驾驶舱和待办读取当前台账，其余界面以示例说明布局。</p>',
+    }),
+
     /* ---------- 数据管理 ---------- */
     openImportedFiles: ({target}) => { closeModal(); return Pages.companyLibrary.openImports(target); },
     importFile: (a) => {
