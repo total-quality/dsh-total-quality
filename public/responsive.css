@@ -22,6 +22,9 @@
 .qip-audit td { overflow-wrap:anywhere; }
 .mobile-help { display:grid; gap:12px; color:#344e70; line-height:1.65; }
 #qipMobileMenuButton { display:none; }
+#pluginUpdate { flex-shrink:0; }
+#pluginUpdate[hidden] { display:none; }
+#pluginUpdate .update-short { display:none; }
 #qip-model-policy { display:grid; gap:12px; }
 #qip-model-policy label { display:grid; gap:5px; }
 
@@ -34,6 +37,8 @@
   .topnav .logo-name { max-width:none; }
   .topnav .nav-right { gap:5px; }
   #qipMobileMenuButton { display:inline-flex; align-items:center; }
+  #pluginUpdate .update-label { display:none; }
+  #pluginUpdate .update-short { display:inline; }
   .topnav .avatar, .topnav .btn, .topbar button, .topbar a { min-height:44px; font-family:inherit; }
   .topnav .avatar { width:44px; }
   .topnav .btn { padding-inline:9px; }

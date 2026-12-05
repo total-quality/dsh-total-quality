@@ -305,6 +305,35 @@ function countAll() {
 }
 
 /* ---------------- 设置 ---------------- */
+route('GET', /^\/api\/plugin-update\/release$/, async (req, res) => {
+  management(req);
+  res.setHeader('Cache-Control', 'no-store');
+  const { name, version } = require('./package.json');
+  const update = name === 'qip-real-workbench' ? await latestWorkbenchRelease(version) : null;
+  sendJson(res, 200, { ok: true, update });
+});
+
+async function latestWorkbenchRelease(version) {
+  const installed = /^(\d+)\.(\d+)\.(\d+)(?:\+[\w.-]+)?$/.exec(version);
+  if (!installed) return null;
+  try {
+    const response = await fetch('https://api.github.com/repos/total-quality/dsh-total-quality/releases/latest', {
+      signal: AbortSignal.timeout(5000), headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (!response.ok) return null;
+    const release = await response.json();
+    const latest = /^v(\d+)\.(\d+)\.(\d+)$/.exec(release.tag_name);
+    if (!latest || release.draft || release.prerelease) return null;
+    const firstChange = latest.slice(1).findIndex((part, index) => Number(part) !== Number(installed[index + 1]));
+    if (firstChange < 0 || Number(latest[firstChange + 1]) < Number(installed[firstChange + 1])) return null;
+    const to = latest[0].slice(1);
+    const asset = `qip-real-workbench-${to}.tgz`;
+    return release.assets?.some(file => file.name === asset && file.state === 'uploaded') ? { from: version, to } : null;
+  } catch {
+    return null;
+  }
+}
+
 route('GET', /^\/api\/settings$/, async (req, res) => sendJson(res, 200, { ok: true, settings: publicSettings() }));
 route('GET', /^\/api\/settings\/model-data$/, async (req,res) => {
   management(req);
