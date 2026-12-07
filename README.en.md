@@ -13,10 +13,10 @@ Quanzhi connects shop-floor reporting, quality analysis, reviews, and controlled
 
 Enter `dsh-total-quality` in DSH’s Add Plugin dialog to install the latest npm version. The GitHub release also provides an installable bundle.
 
-Download `qip-real-workbench-2.0.58.tgz` from the [latest release](https://github.com/total-quality/dsh-total-quality/releases/latest) and install it in the DSH Web profile. Open **全质开源质量平台** in the sidebar. Choose an empty workspace for company records or load sample data for a trial.
+Download `qip-real-workbench-2.0.59.tgz` from the [latest release](https://github.com/total-quality/dsh-total-quality/releases/latest) and install it in the DSH Web profile. Open **全质开源质量平台** in the sidebar. Choose an empty workspace for company records or load sample data for a trial.
 
 ```sh
-dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.58/qip-real-workbench-2.0.58.tgz
+dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.59/qip-real-workbench-2.0.59.tgz
 ```
 
 ## What you can do

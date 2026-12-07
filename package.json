@@ -1,6 +1,6 @@
 {
   "name": "qip-real-workbench",
-  "version": "2.0.58",
+  "version": "2.0.59",
   "private": false,
   "type": "module",
   "description": "独立安装的全质开源质量平台，页面 /qip-real-workbench/，工具 qip_workbench_*，数据 ~/.dsh/qip-real-workbench/data。开源质量改进平台（DeepSeek Harness 插件）：真实 SQLite 数据库、真实统计引擎（SPC/八大判异/Cpk/GR&R/DOE）、真实 Word/Excel 报告导出；对话默认锁定 DeepSeek-V4.1-Flash（deepseek-official / deepseek-flash），并把 16 个真实质量工具交给智能体。",
