@@ -164,7 +164,20 @@
 .qa-expert-card strong { font-size:16px; margin-bottom:2px; }
 .qa-expert-card small { color:#495d77; font-size:12px; line-height:1.47; }
 .qa-avatar { border-radius:50%; width:57px; height:57px; flex:0 0 57px; background:#e5eef9; }
-img.qa-avatar { box-sizing:border-box; height:72px; padding:2px; border-radius:9px; object-fit:contain; }
+img.qa-avatar {
+  box-sizing:border-box;
+  padding:2px var(--qa-portrait-inset,0px) 0;
+  object-fit:cover;
+  object-position:center top;
+  background:var(--qa-portrait-top,#7e675f);
+}
+img.qa-avatar:is([src$="/chen-yue.jpg"],[src$="/yi-zhen-yu.jpg"]) { --qa-portrait-top:#7e5043; }
+img.qa-avatar[src$="/wang-cheng-gang.jpg"] { --qa-portrait-top:#684a42; }
+img.qa-avatar[src$="/wang-wei-guo.jpg"] { --qa-portrait-top:#7b4b34; }
+img.qa-avatar[src$="/liu-chao-min.jpg"] {
+  --qa-portrait-inset:4px;
+  background:linear-gradient(#7e655e,#c5aea7);
+}
 .qa-initial { display:grid; place-items:center; color:var(--ek-blue); font-weight:700; }
 .qa-profile-nav,.qa-intro { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
 .qa-back { background:none; border:0; color:var(--ek-blue); font:inherit; padding:6px 0; cursor:pointer; }
@@ -182,7 +195,7 @@ img.qa-avatar { box-sizing:border-box; height:72px; padding:2px; border-radius:9
   border:5px solid #f8fbff;
   box-shadow:0 5px 22px #1d449230;
 }
-.qa-profile img.qa-avatar { height:102px; }
+.qa-profile img.qa-avatar { padding-block-start:3px; }
 .qa-profile .qa-initial { display:inline-grid; }
 .qa-profile-identity h2 { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px; margin:7px 0; font-size:clamp(22px,3vw,28px); color:#17243a; }
 .qa-profile-identity h2 span { padding:3px 8px; border-radius:8px; color:#fff; background:#405fbe; font-size:12px; }
@@ -264,7 +277,8 @@ img.qa-avatar { box-sizing:border-box; height:72px; padding:2px; border-radius:9
   background:#edf3ff;
 }
 .qa-assistant-message { display:grid; grid-template-columns:30px minmax(0,1fr); align-items:start; gap:10px; }
-.qa-reply-avatar .qa-avatar { display:grid; width:30px; height:30px; border-radius:9px; }
+.qa-reply-avatar .qa-avatar { display:grid; width:30px; height:30px; }
+.qa-reply-avatar img.qa-avatar { padding:1px min(var(--qa-portrait-inset,0px),2px) 0; }
 .qa-reply-avatar .qa-initial { color:#234d89; background:#e9f0fa; font-size:13px; }
 .qa-reply-content { min-width:0; }
 .qa-reply-name { margin:4px 0 6px; color:#41536c; font-size:12px; font-weight:650; line-height:1.3; }
@@ -379,7 +393,7 @@ img.qa-avatar { box-sizing:border-box; height:72px; padding:2px; border-radius:9
   .qa-messages { padding-block:14px; }
   .qa-transcript { gap:14px; }
   .qa-assistant-message { grid-template-columns:25px minmax(0,1fr); gap:7px; }
-  .qa-reply-avatar .qa-avatar { width:25px; height:25px; border-radius:7px; }
+  .qa-reply-avatar .qa-avatar { width:25px; height:25px; }
   .qa-user-message { max-width:88%; }
   .qa-user-message,.qa-reply { padding:8px 10px; }
   .qa-active .qa-compose { padding-bottom:6px; }
