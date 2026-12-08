@@ -78,7 +78,7 @@
       ${card('① 模型接入（真实 DeepSeek · 由 Harness 提供）', llm.hasApiKey ? tag('已连接真实模型', 'green') : tag('Harness 未接入模型', 'red'),
         `<div class="form-row"><div class="fl">当前模型<small>插件默认锁定 DeepSeek-V4.1-Flash；不可用时自动回落 Harness 当前模型，也可用环境变量 QIP_LLM_MODEL 覆盖</small></div><div class="fc"><b>${esc(llm.modelLabel || '未连接')}</b></div></div>
         <div class="form-row"><div class="fl">调用链路<small>真实模型调用，不是预设话术</small></div><div class="fc"><code>页面 → 插件 Host 半 → ctx.llm → ${esc(llm.provider || 'DeepSeek')} / ${esc(llm.model || '')}</code></div></div>
-        <div class="form-row"><div class="fl">说明</div><div class="fc" style="color:#5e6b85;line-height:1.9;">${esc(llm.description || '')}<br>本插件不需要单独填写 API Key 或 Base URL：模型接入、密钥与账号统一由 Harness 管理，插件只负责调用。</div></div>
+        <div class="form-row"><div class="fl">说明</div><div class="fc" style="color:#5e6b85;line-height:1.9;">${esc(llm.description || '')}<br>本插件不需要单独填写 API Key 或 Base URL：模型接入、密钥与账号统一由 Harness 管理，插件只负责调用。<br>如果「测试连通性」失败，请在 DSH 终端发送「请排查并修复本机 DeepSeek 模型连通性，检查 DSH 的模型配置、登录状态和网络连接」。修复后回到这里重新测试。</div></div>
         <div style="margin-top:12px;display:flex;gap:8px;">${act('🔌 测试连通性（真实调用一次模型）', 'testLlm', {}, 'btn btn-ai')}</div>
         ${SetState.testing ? '<div class="test-steps"><div class="empty"><span class="spin"></span>　正在测试（会真实调用模型，约 5~20 秒）…</div></div>' : ''}
         ${SetState.steps ? '<div class="test-steps">' + SetState.steps.map((st) => `<div class="test-step"><span class="${st.ok ? 'ts-ok' : 'ts-fail'}">${st.ok ? '✓' : '✗'}</span><div><b>${esc(st.name)}</b><div style="color:#5e6b85;margin-top:2px;">${esc(st.detail)}</div><div style="color:#8791a5;font-size:11px;">${st.ms}ms</div></div></div>`).join('') + '</div>' : ''}`)}

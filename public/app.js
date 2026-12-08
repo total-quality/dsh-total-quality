@@ -1434,17 +1434,12 @@ global.Scale = {
   });
 
   if (location.protocol === 'dsh-app:') {
-    document.addEventListener('click', async (event) => {
+    document.addEventListener('click', (event) => {
       const link = event.target.closest('a[data-platform-help]');
       if (!link || event.defaultPrevented) return;
       event.preventDefault();
       closeNavMenus(true);
-      try {
-        const { url } = await API.post('/qip-real-workbench/api/platform-help/browser-url');
-        window.open(url, '_blank', 'noopener,noreferrer');
-      } catch {
-        UI.toast('暂时无法在浏览器打开平台帮助，请重试。', 'err');
-      }
+      window.open(link.href, '_blank', 'noopener,noreferrer');
     });
   }
 

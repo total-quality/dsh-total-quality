@@ -32,7 +32,6 @@ export function apply(ctx) {
     return () => {
       host.setDemoCleanupEnabled(false)
       host.stopVoice()
-      host.stopPlatformHelp()
     }
   })
   const bridge = createBridge(ctx)

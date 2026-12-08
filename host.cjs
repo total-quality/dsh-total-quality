@@ -10,7 +10,6 @@
  *
  * 启动：node server.js  （或双击 start.bat）
  */
-const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
@@ -304,58 +303,9 @@ function countAll() {
   };
 }
 
-/* ---------------- 浏览器中的离线平台帮助 ---------------- */
-const HELP_HOST = '127.0.0.1';
-let platformHelpServer;
-
-async function servePlatformHelp(root, req, res) {
-  if (req.headers.host !== HELP_HOST + ':' + req.socket.localPort) return sendText(res, 403, 'Forbidden');
-  if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'Method Not Allowed');
-  try {
-    const pathname = decodeURIComponent(new URL(req.url, 'http://' + HELP_HOST).pathname);
-    const candidate = path.resolve(root, '.' + pathname);
-    if (!candidate.startsWith(root + path.sep)) return sendText(res, 404, 'Not Found');
-    const file = await fs.promises.realpath(candidate);
-    const type = MIME[path.extname(file).toLowerCase()];
-    if (!file.startsWith(root + path.sep) || !type) return sendText(res, 404, 'Not Found');
-    const stat = await fs.promises.stat(file);
-    if (!stat.isFile()) return sendText(res, 404, 'Not Found');
-    res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, 'X-Content-Type-Options': 'nosniff' });
-    if (req.method === 'HEAD') return res.end();
-    fs.createReadStream(file).on('error', (error) => res.destroy(error)).pipe(res);
-  } catch {
-    sendText(res, 404, 'Not Found');
-  }
-}
-
-function getPlatformHelpUrl() {
-  if (platformHelpServer) return platformHelpServer.url;
-  const entry = {};
-  entry.url = fs.promises.realpath(path.join(PUBLIC_DIR, 'platform-site')).then((root) => new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => { void servePlatformHelp(root, req, res); });
-    entry.server = server;
-    server.once('error', reject);
-    server.listen(0, HELP_HOST, () => {
-      server.removeListener('error', reject);
-      server.unref();
-      resolve('http://' + HELP_HOST + ':' + server.address().port + '/index.html');
-    });
-  })).catch((error) => {
-    if (platformHelpServer === entry) platformHelpServer = undefined;
-    throw error;
-  });
-  platformHelpServer = entry;
-  return entry.url;
-}
-
-function stopPlatformHelp() {
-  const entry = platformHelpServer;
-  platformHelpServer = undefined;
-  if (entry) void entry.url.then(() => entry.server.close(), () => {});
-}
-
+/* ---------------- 平台帮助 ---------------- */
 route('POST', /^\/api\/platform-help\/browser-url$/, async (req, res) => {
-  sendJson(res, 200, { ok: true, url: await getPlatformHelpUrl() });
+  sendJson(res, 200, { ok: true, url: 'https://www.q-up.com.cn/' });
 });
 
 /* ---------------- 设置 ---------------- */
@@ -4729,7 +4679,7 @@ function handle(req, res) {
 }
 
 module.exports = {
-  init, handle, setRuntime, runtime, modelDataAllowed, setDemoCleanupEnabled, stopVoice:voice.close, stopPlatformHelp,
+  init, handle, setRuntime, runtime, modelDataAllowed, setDemoCleanupEnabled, stopVoice:voice.close,
   store, registry, agent,
   DATA_DIR, OUTPUT_DIR, PUBLIC_DIR,
   countAll, publicSettings,

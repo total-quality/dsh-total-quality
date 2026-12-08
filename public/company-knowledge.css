@@ -163,7 +163,8 @@
 .qa-expert-card strong,.qa-expert-card small { display:block; }
 .qa-expert-card strong { font-size:16px; margin-bottom:2px; }
 .qa-expert-card small { color:#495d77; font-size:12px; line-height:1.47; }
-.qa-avatar { border-radius:50%; width:57px; height:57px; flex:0 0 57px; object-fit:cover; object-position:center 27%; background:#e5eef9; }
+.qa-avatar { border-radius:50%; width:57px; height:57px; flex:0 0 57px; background:#e5eef9; }
+img.qa-avatar { box-sizing:border-box; height:72px; padding:2px; border-radius:9px; object-fit:contain; }
 .qa-initial { display:grid; place-items:center; color:var(--ek-blue); font-weight:700; }
 .qa-profile-nav,.qa-intro { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
 .qa-back { background:none; border:0; color:var(--ek-blue); font:inherit; padding:6px 0; cursor:pointer; }
@@ -181,6 +182,7 @@
   border:5px solid #f8fbff;
   box-shadow:0 5px 22px #1d449230;
 }
+.qa-profile img.qa-avatar { height:102px; }
 .qa-profile .qa-initial { display:inline-grid; }
 .qa-profile-identity h2 { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px; margin:7px 0; font-size:clamp(22px,3vw,28px); color:#17243a; }
 .qa-profile-identity h2 span { padding:3px 8px; border-radius:8px; color:#fff; background:#405fbe; font-size:12px; }
