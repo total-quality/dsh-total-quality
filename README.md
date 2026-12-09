@@ -2,89 +2,98 @@
 
 <h1 align="center">全质开源质量平台</h1>
 
-<p align="center">面向中小制造企业的开源质量工作台 · DeepSeek Harness 插件</p>
+<p align="center">面向制造企业的开源质量工作台 · DeepSeek Harness 插件</p>
 
 <p align="center">
   <a href="https://github.com/total-quality/dsh-total-quality/releases/latest"><img src="https://img.shields.io/github/v/release/total-quality/dsh-total-quality?style=flat-square&amp;logo=github&amp;label=release&amp;labelColor=12213B&amp;color=2458B3" alt="最新版本"></a>
-  <a href="安装说明.md"><img src="https://img.shields.io/badge/docs-installation-287BE0?style=flat-square&amp;labelColor=12213B" alt="安装说明"></a>
+  <a href="https://www.npmjs.com/package/dsh-total-quality"><img src="https://img.shields.io/npm/v/dsh-total-quality?style=flat-square&amp;logo=npm&amp;label=npm&amp;labelColor=12213B" alt="npm 版本"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-MIT-16886B?style=flat-square&amp;labelColor=12213B" alt="MIT 许可证"></a>
-  <a href="https://github.com/total-quality/dsh-total-quality/stargazers"><img src="https://img.shields.io/github/stars/total-quality/dsh-total-quality?style=flat-square&amp;logo=github&amp;label=stars&amp;labelColor=12213B&amp;color=AD722A" alt="GitHub Stars"></a>
 </p>
 
-<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="https://www.q-up.com.cn/">全质官网</a></p>
 
 <p align="center">
-  <a href="#项目概览">项目概览</a> · <a href="#快速上手">快速上手</a> · <a href="#业务场景">业务场景</a> · <a href="#功能特性">功能特性</a> · <a href="#工作台与数据">工作台与数据</a> · <a href="#版本发布">版本发布</a>
+  <a href="#快速上手">快速上手</a> · <a href="#功能与界面">功能与界面</a> · <a href="#模型与业务数据">模型与业务数据</a> · <a href="#使用资料">使用资料</a>
 </p>
 
-## 项目概览
+从一条尺寸超差或一批来料不良开始，在同一个工作台登记异常、分派整改、核对测量和现行文件，再复核处理结果。全质把这条质量工作流程带进 DeepSeek Harness（DSH）。质量工程师也可以用它管理供应商和研发资料，体系人员可以用企业模板编制手册和程序文件。
 
-全质把制造现场的异常上报、质量分析、任务分派、审批和文件查阅放进同一个 DSH 插件。员工可在电脑或手机上报异常并附上照片或文件。质量工程师可查询同一批次的测量、质量问题和检验标准。主管在原事项上分派、退回补证或复核，员工在自己的工作台查看处理进度。
+![今天工作台，展示小质质量晨报、蓝色报事入口、质量指标、在办事项与待审批](docs/preview/today-workbench.png)
 
-| 谁在用 | 日常操作 |
-| --- | --- |
-| 班组人员、检验员 | 上报异常、补传证据、导入测量或缺陷数据、查看待办和适用于本岗位的现行文件。 |
-| 质量主管、质量工程师 | 核对异常线索和相似事项，安排整改，查看 SPC 与能力指数，复核措施并跟进 8D。 |
-| 研发、工艺、采购 | 跟踪研发验证和试产问题，整理 DFMEA，查来料批次及供应商资料。 |
-| 体系、培训负责人 | 维护文控版次与阅读范围，根据体系调研和企业模板编制草稿，记录带教和考核。 |
-
-![全质工作台首页，展示质量晨报、风险与在办指标](docs/preview/manager-desktop.png)
+*本文截图来自 v2.0.60 的实际界面，使用独立演示台账。*
 
 ## 快速上手
 
-在 DSH 的「添加插件」中输入 `dsh-total-quality`，即可从 npm 安装最新版。也可以通过 GitHub 安装包安装。
+1. 打开 DSH Web 的「添加插件」，输入 npm 包名 `dsh-total-quality`。也可从 [GitHub 最新发布](https://github.com/total-quality/dsh-total-quality/releases/latest) 获取 `qip-real-workbench-*.tgz`，在同一 Web 配置中安装。
+2. 安装完成后在 DSH 左侧栏打开「全质开源质量平台」。入口暂未显示时，刷新 DSH Web 或重启 DSH。
+3. 首次打开选择「体验示例」试走流程，或选择「开始使用」建立空白台账。正式使用时，在右上角「我」进入企业设置和数据管理，再按需上传本企业的资料。
+4. 从「今天」点击「报一件事」。以某批轴套尺寸超差为例，登记批次、实测值和现场证据，再到「事项」分派责任、记录措施并跟进验收。
 
-1. 在 [发布页](https://github.com/total-quality/dsh-total-quality/releases/latest) 下载 `qip-real-workbench-2.0.60.tgz`，添加到 DeepSeek Harness 的 Web 插件配置。装好后打开侧栏 **「全质开源质量平台」**。
-2. 首次打开可选择「开始使用」建立空白台账，或在试用环境选择「体验示例」。在「我 → 企业设置」录入公司、车间和产品，再从数据管理下载导入模板。
-3. 验证最小流程时，先上报一条异常，打开事项详情，核对责任人、证据和进度。操作路径见[工作台使用与数据迁移](docs/enterprise-onboarding.md)。
-
-DSH Web 版可以直接安装：
+命令行也可以添加 npm 包。
 
 ```sh
-dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.60/qip-real-workbench-2.0.60.tgz
+dsh plugin --profile web add dsh-total-quality
 ```
 
-[完整安装说明](安装说明.md) · [本地开发和自检](CONTRIBUTING.md)
+[完整安装说明](安装说明.md) · [工作台使用与数据迁移](docs/enterprise-onboarding.md)
 
-## 业务场景
+## 功能与界面
 
-### 登记异常并跟进整改
+### 今天与事项
 
-从「今天」或「事项」点「报一件事」，填写现场情况、产品、车间及批次。事项详情可登记责任人、更新整改状态、查看历史附件或发起验收。
+「今天」汇总近 7 天新发问题、未关闭问题、改进项目、测量合格率与待审批事项。小质晨报基于本机台账计算。在「事项」可按进度、等级和关键词查找记录，先处理优先级较高的问题。
 
-### 从测量波动追到处理记录
+打开单条事项可以核对批次、附件、责任人与处理记录，请小质分析可能的根因。复杂问题可升级为 8D 项目，跟踪整改和验证。
 
-把巡检或来料测量表导入数据管理，预检特性编号、规格和测量列后再确认。原始文件归档，统计按台账中的特性和时间窗口计算。发现控制图判异后，可在事项里打开小质做根因分析，并继续查原始测量、历史事项或现行作业要求。需立项时，可将事项升级为 8D 项目。
+![事项页，展示状态筛选、搜索和带等级与期限的事项清单](docs/preview/quality-matters.png)
 
-### 查现行作业要求，编制体系文件
+### 供应商与研发质量
 
-在企业知识库上传作业指导书，维护文件编号、版次、生效日期及适用范围。小质能根据提问判断该列出文件目录、查阅文件正文还是解答通用问题，并引用查到的适用原文。
+- **供应商质量管理助手**提供「供应商及资料」「来料检验」「供应商管理 AI 助手」。按供应商归档检验规范和质量资料，查看来料检验记录，按选定供应商或全部供应商资料提问。
+- **研发质量助手**提供「研发项目及资料」「研发 AI 助手」。建立项目、上传试产记录或验证计划、按子目录归档，再按项目资料提问。研发项目和供应商都提供「综合资料」目录。
 
-体系人员可把企业知识库里的手册和程序文件作为模板，结合已保存的体系调研和企业设置生成 Word 草稿。缺少适用的企业原件时，使用所选体系的平台模板。平台模板仅用于生成。生成结果在相应的「已生成」列表预览、下载或删除。提交前可对照原模板复核章次、职责、数据和附件引用。
+![研发项目及资料页，展示研发项目一至三、综合资料和项目文件](docs/preview/rd-quality-assistant.png)
 
-## 功能特性
+<details>
+<summary>查看供应商质量管理助手截图</summary>
 
-| 模块 | 能做什么 |
+![供应商界面，展示供应商列表、资料目录、来料检验和供应商管理 AI 助手入口](docs/preview/supplier-quality-assistant.png)
+
+</details>
+
+### 企业知识库与体系文件
+
+- **企业知识库**按目录组织企业上传的文件，维护原件、版次和有效状态。可用小质查找现行文件与引用原文。上传后可在「事项识别」查看识别结果，核对待复核的异常。
+- **质量手册与程序文件**从「体系文件」进入。先填写体系调研，确认认证类型和覆盖产品，再运行对应的一键生成。存在适用的企业上传模板时优先使用企业模板。缺少适用企业模板时，生成流程使用平台内置模板。已生成文件可以预览和下载 Word，审核时可对照调研、原件和待核对项。
+
+![质量手册页，展示体系调研摘要、已生成文件区域和适用企业原件](docs/preview/qms-manual.png)
+
+### 小质、专家团与质量工具
+
+| 入口 | 使用方式 |
 | --- | --- |
-| 事项、审批和改进 | 登记质量问题、分派与复核、跟进 8D、生成处理报告，可查看审批意见与历史。 |
-| 统计和数据管理 | 导入 Excel/CSV 测量、问题和质检数据，使用控制图、判异与 Cpk/Ppk 等统计工具，导出 Word/Excel。 |
-| 小质和专业助手 | 小质可按当前页面回答、引用资料和分析事项。研发质量助手、供应商质量助手和专家团各自提供对应的问答入口。 |
-| 企业知识库与体系文件 | 管理原件、索引、版次和适用范围，根据适用原件生成手册和程序文件。 |
-| 数据管理 | 支持业务数据源、历史资料复核和业务备份恢复。 |
+| 小质 | 从右上角打开助手，结合当前事项或企业资料，查文件、整理记录和分析线索。 |
+| 问问题 | 从「知识与团队」打开专家团，进入综合问答或选择专家方向。 |
+| 质量工具 Skill | 对导入的测量使用 SPC 控制图、过程能力分析和量具 R&R，也可开展 FMEA、DOE 或帕累托分析。 |
+| 报表中心 | 按台账生成质量报告与统计结果，按对应功能导出 Word 或 Excel。 |
+| 移动端适配 | 从「帮助」查看「今天」、AI 助手和现场报事的窄屏界面预览。 |
 
-模型问答和体系文档编制使用 DSH 提供的模型服务。常规台账、导入、统计和权限操作可独立使用。小质的麦克风按钮在停止录音后把识别结果填进输入框，首次使用会下载中文识别模型。
+<details>
+<summary>查看专家团截图</summary>
 
-## 工作台与数据
+![问问题页面，展示圆形专家头像、专业简介和提问输入框](docs/preview/expert-questions.png)
 
-从 DSH Web 侧栏打开全质工作台。窄窗口下可通过顶部「菜单」进入各页面，「帮助 → 移动端适配」提供手机界面预览。
+</details>
 
-[工作台使用与数据迁移](docs/enterprise-onboarding.md)
+## 模型与业务数据
 
-## 版本发布
+- **模型接入**复用 DSH 当前可用的模型服务。安装后可在「帮助 → 系统设置 → 测试连通性」测试。失败时可先在 DSH 终端排查模型配置、登录状态和网络，再返回重试。
+- **模型数据权限**可在系统设置查看。问答和 AI 文档编制使用模型服务，常规台账、数据导入和本地质量统计可直接使用。
+- **业务文件与备份**默认存放在运行 DSH 的电脑上，目录为 `~/.dsh/qip-real-workbench/data/`。「我 → 数据管理」提供 Excel/CSV 导入预检、示例清理以及业务备份和还原。
 
-- [下载最新版](https://github.com/total-quality/dsh-total-quality/releases/latest)
-- [原版仓库 dsh-total-quality-o1](https://github.com/total-quality/dsh-total-quality-o1)
-- [反馈问题与建议](https://github.com/total-quality/dsh-total-quality/issues)
-- [技术参考](docs/technical-reference.md) · [MIT 许可证](LICENSE.md)
+## 使用资料
 
-界面截图来自独立的示例台账。
+- [全质官网与平台帮助](https://www.q-up.com.cn/)
+- [安装说明](安装说明.md) · [工作台使用与数据迁移](docs/enterprise-onboarding.md) · [技术参考](docs/technical-reference.md)
+- [GitHub 发布包](https://github.com/total-quality/dsh-total-quality/releases/latest) · [npm 包](https://www.npmjs.com/package/dsh-total-quality) · [原版仓库](https://github.com/total-quality/dsh-total-quality-o1)
+- [提交问题与建议](https://github.com/total-quality/dsh-total-quality/issues) · [贡献指南](CONTRIBUTING.md) · [MIT 许可证](LICENSE.md)

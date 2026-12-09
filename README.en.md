@@ -2,31 +2,78 @@
 
 <h1 align="center">Quanzhi Open-Source Quality Platform</h1>
 
-<p align="center">Manufacturing quality management in DeepSeek Harness</p>
-<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
+<p align="center">A manufacturing quality workspace for DeepSeek Harness</p>
+<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong> · <a href="https://www.q-up.com.cn/">Official website</a></p>
 
-Quanzhi connects shop-floor reporting, quality analysis, reviews, and controlled documents. Employees can report defects and attach photos or files from a computer or phone. Quality engineers can trace affected batches and inspect measurements. Supervisors assign work and review evidence in the same case.
+Quanzhi brings issue tracking, production measurements, supplier and R&D records, and quality management system (QMS) documents into DeepSeek Harness (DSH). Start with an out-of-tolerance measurement or a rejected batch, assign corrective work, and review the evidence in the same workspace.
 
-![Quanzhi workspace](docs/preview/manager-desktop.png)
+![Today workspace with the quality briefing, report-issue buttons, metrics, and open actions](docs/preview/today-workbench.png)
+
+*Screenshots show the v2.0.60 interface with sample records in an isolated workspace.*
 
 ## Getting started
 
-Enter `dsh-total-quality` in DSH’s Add Plugin dialog to install the latest npm version. The GitHub release also provides an installable bundle.
-
-Download `qip-real-workbench-2.0.60.tgz` from the [latest release](https://github.com/total-quality/dsh-total-quality/releases/latest) and install it in the DSH Web profile. Open **全质开源质量平台** in the sidebar. Choose an empty workspace for company records or load sample data for a trial.
+1. In DSH Web, open Add Plugin and enter `dsh-total-quality`. You can also add the `qip-real-workbench-*.tgz` bundle from the [latest GitHub release](https://github.com/total-quality/dsh-total-quality/releases/latest) to the same Web profile.
+2. Open **全质开源质量平台** in the DSH sidebar. If the entry is missing after installation, refresh DSH Web or restart DSH.
+3. On the welcome screen, choose **体验示例** for sample records or **开始使用** for a blank workspace. Use the profile menu to configure your organization and manage business data.
+4. From Today, click **报一件事** to report an issue. Enter its batch, observations, and evidence, then open the record in Issues to assign and track corrective work.
 
 ```sh
-dsh plugin --profile web add https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.60/qip-real-workbench-2.0.60.tgz
+dsh plugin --profile web add dsh-total-quality
 ```
 
-## What you can do
+## Features and screenshots
 
-- Record quality issues, assign follow-up work, and review corrective actions.
-- Import measurements and defects, run SPC and capability analysis, and export Word or Excel reports.
-- Publish controlled document revisions with effective dates.
-- Ask Xiaozhi to find and cite documents or analyze a quality issue.
-- Draft quality manuals and procedures from enterprise templates and survey data.
+### Daily work and issue tracking
 
-Open the unified workspace from the DSH sidebar on the computer running DSH. The layout adapts to narrow windows. AI features use the model configured in DSH and the organization’s model data permissions.
+Today summarizes new and open cases, improvement work, measurement yield, and upcoming reviews. Its briefing uses data from the local workspace. The Issues page provides status and severity filters, search, and a record of assigned work, attachments, and actions. Open a case to ask Xiaozhi for root-cause analysis or escalate it to an 8D project.
 
-[Installation guide (Chinese)](安装说明.md) · [Workspace and data migration (Chinese)](docs/enterprise-onboarding.md) · [MIT license](LICENSE.md)
+![Issues page with status filters, search, and a prioritized list of cases](docs/preview/quality-matters.png)
+
+### Supplier and R&D quality
+
+The supplier workspace covers supplier files, incoming inspections, and AI questions scoped to one supplier or all supplier materials. The R&D workspace separates project records from the R&D AI assistant. Create projects, upload trial or verification documents, and organize them into subfolders. Each supplier and project starts with a General Materials folder.
+
+![R&D workspace with numbered projects, the General Materials folder, and sample files](docs/preview/rd-quality-assistant.png)
+
+<details>
+<summary>Supplier quality workspace</summary>
+
+![Supplier page with supplier files, incoming inspection, and AI assistant tabs](docs/preview/supplier-quality-assistant.png)
+
+</details>
+
+### Knowledge library and QMS documents
+
+Organize uploaded documents by folder and revision. Ask Xiaozhi to locate current documents or cite relevant passages. Review the issue-extraction results on eligible uploads to follow up on anomalies.
+
+Complete the QMS questionnaire with the certification type and product scope, then generate a quality manual or procedures. Generation uses a suitable uploaded enterprise template when available and falls back to a bundled template. Preview the output, download it as a Word document, and review flagged items against the source before approval.
+
+![Quality manual page with the QMS survey summary, generated documents area, and applicable enterprise originals](docs/preview/qms-manual.png)
+
+### AI assistants and analysis
+
+| Entry | What you can do |
+| --- | --- |
+| Xiaozhi | Look up documents, organize records, and analyze a case in context. |
+| Ask a Question | Open the expert directory to ask a general question or choose a specialist area. |
+| Quality Tool Skills | Analyze measurements with SPC and process capability, or use gauge R&R, FMEA, DOE, and Pareto analysis. |
+| Report Center | Generate reports from workspace records and export supported results to Word or Excel. |
+| Mobile Layout Preview | Preview narrow-screen layouts for Today, the AI assistant, and issue reporting from the Help menu. |
+
+<details>
+<summary>Expert directory screenshot</summary>
+
+![Expert directory with circular portraits, profiles, and a question box](docs/preview/expert-questions.png)
+
+</details>
+
+## Model connection and data
+
+- The plugin uses the model service configured in DSH. Open **Help → System Settings → Test Connectivity** to test it. If it fails, check the model configuration, sign-in, and network in DSH, then run the test again.
+- Review model data permissions in System Settings. AI answers and drafting use the model service. Recordkeeping, file imports, and local statistics work independently.
+- The default data directory on the DSH computer is `~/.dsh/qip-real-workbench/data/`. In Data Management, you can validate Excel or CSV imports, remove sample records, and back up or restore business data.
+
+[Installation guide (Chinese)](安装说明.md) · [Workspace and migration (Chinese)](docs/enterprise-onboarding.md) · [Technical reference (Chinese)](docs/technical-reference.md)
+
+[GitHub releases](https://github.com/total-quality/dsh-total-quality/releases/latest) · [npm package](https://www.npmjs.com/package/dsh-total-quality) · [Issues](https://github.com/total-quality/dsh-total-quality/issues) · [MIT license](LICENSE.md)
