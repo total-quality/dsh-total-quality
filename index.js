@@ -13,6 +13,7 @@
  * 应用自己的 REST/SSE 全部由这里在 /qip-real-workbench/api/* 提供。
  */
 import { createRequire } from 'node:module'
+import manifest from './package.json' with { type: 'json' }
 
 const require = createRequire(import.meta.url)
 
@@ -25,8 +26,10 @@ const host = require('./host.cjs')
 const agentHost = require('./agent-host.cjs')
 const { createBridge } = require('./llm-bridge.cjs')
 const { buildTools } = require('./tools-dsh.cjs')
+const { createPluginUpdater } = require('./src/lib/plugin-update')
 
 export function apply(ctx) {
+  host.setRuntime({ manifest, pluginUpdater: createPluginUpdater(ctx.get('profileContext'), manifest, host.latestWorkbenchRelease) })
   ctx.effect(() => {
     host.setDemoCleanupEnabled(true)
     return () => {

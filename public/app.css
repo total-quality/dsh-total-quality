@@ -11,12 +11,8 @@ a { color:#1a56db; text-decoration:none; }
 .topnav { height:60px; background:#fff; border-bottom:1px solid #e4e8f0; display:flex; align-items:center; gap:22px; padding:0 20px; flex-shrink:0; position:relative; z-index:40; }
 .brand { display:flex; align-items:center; gap:10px; flex-shrink:0; cursor:pointer; }
 .logo-icon { width:36px; height:36px; border-radius:9px; background:linear-gradient(135deg,#0b3ea8,#1a56db); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:17px; box-shadow:0 2px 6px rgba(26,86,219,.25); }
-.brand-txt { display:flex; flex-direction:column; justify-content:center; gap:2px; min-width:0; }
+.brand-txt { min-width:0; }
 .logo-name { font-size:16px; font-weight:700; letter-spacing:.2px; line-height:1.25; max-width:330px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.logo-sub { display:flex; align-items:center; min-height:15px; }
-.logo-badge { display:inline-block; font-size:10px; line-height:15px; padding:0 6px; border-radius:4px;
-  color:#4b6da8; background:#eaf1fd; border:1px solid #dbe7fa; letter-spacing:.6px; white-space:nowrap; }
-.brand:hover .logo-badge { background:#e2ecfc; border-color:#cfdff8; }
 .nav { display:flex; align-items:center; gap:2px; flex:1; min-width:0; overflow-x:auto; overflow-y:visible; scrollbar-width:none; }
 .nav::-webkit-scrollbar { height:0; }
 .nav-item { display:flex; align-items:center; gap:7px; padding:8px 14px; border-radius:9px; cursor:pointer; color:#44506b; font-size:13.5px; white-space:nowrap; line-height:1.4; transition:background .15s,color .15s; }
@@ -46,10 +42,9 @@ a.nav-item { text-decoration:none; }
 .ds-chip.warn { background:#fff3e0; color:#c8620a; }
 .ds-chip.err { background:#feece8; color:#e5484d; }
 
-/* 窄屏：逐步收起副标、组织名、状态标签，菜单可横向滚动 */
+/* 窄屏：逐步收起组织名和状态标签，菜单可横向滚动 */
 @media (max-width:1280px){ .nav-org{display:none;} }
 @media (max-width:1100px){ .nav-right .ds-chip{display:none;} .topnav{gap:14px;} }
-@media (max-width:820px){ .logo-badge{font-size:9px;padding:0 4px;letter-spacing:.3px;} }
 @media (max-width:820px){ .logo-name{font-size:14px;} .nav-item{padding:7px 10px;font-size:13px;} }
 
 /* ---------- 主区 ---------- */

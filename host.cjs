@@ -144,6 +144,8 @@ let connectedModel = null;
 let modelConnector = null;
 const runtime = {model:null, get llm() { return modelDataAllowed() ? modelConnector : null; }};
 function setRuntime(next = {}) {
+  if (next.manifest) runtime.manifest = next.manifest;
+  if (Object.hasOwn(next, 'pluginUpdater')) runtime.pluginUpdater = next.pluginUpdater;
   if (Object.hasOwn(next,'llm')) {
     connectedModel = next.llm || null;
     modelConnector = connectedModel && new Proxy(connectedModel, { get(target, property) {
@@ -252,11 +254,12 @@ function match(method, pathname) {
 
 /* ---------------- 健康检查与元信息 ---------------- */
 route('GET', /^\/api\/health$/, async (req, res) => {
+  const { version } = runtime.manifest || require('./package.json');
   if (!canManage(req) || req.employeeWorkbench) {
-    return sendJson(res, 200, { ok: true, service: '全质开源质量平台', version: require('./package.json').version });
+    return sendJson(res, 200, { ok: true, service: '全质开源质量平台', version });
   }
   sendJson(res, 200, {
-    ok: true, service: brandName(), version: require('./package.json').version,
+    ok: true, service: brandName(), version,
     uptime: Math.round(process.uptime()) + 's',
     dataDir: DATA_DIR, counts: countAll(),
     db: store.persist ? store.persist.info() : { engine: 'json', path: store.file },
@@ -309,10 +312,26 @@ route('POST', /^\/api\/platform-help\/browser-url$/, async (req, res) => {
 });
 
 /* ---------------- 设置 ---------------- */
+route('GET', /^\/api\/plugin-update\/staged$/, async (req, res) => {
+  management(req);
+  sendJson(res, 200, { ok: true, update: runtime.pluginUpdater?.staged() ?? null });
+});
+
+route('POST', /^\/api\/plugin-update\/install$/, async (req, res) => {
+  management(req);
+  if (!req.headers.origin || req.headers['sec-fetch-site'] !== 'same-origin') {
+    return sendJson(res, 403, { ok: false, error: '请在 DSH 中打开全质插件后更新。' });
+  }
+  if (!runtime.pluginUpdater) return sendJson(res, 501, { ok: false, error: '此安装方式不支持原位更新。' });
+  const { version } = await readJson(req);
+  const update = await runtime.pluginUpdater.install(version);
+  sendJson(res, 200, { ok: true, update });
+});
+
 route('GET', /^\/api\/plugin-update\/release$/, async (req, res) => {
   management(req);
   res.setHeader('Cache-Control', 'no-store');
-  const { name, version } = require('./package.json');
+  const { name, version } = runtime.manifest || require('./package.json');
   const update = name === 'qip-real-workbench' ? await latestWorkbenchRelease(version) : null;
   sendJson(res, 200, { ok: true, update });
 });
@@ -402,12 +421,12 @@ const DEFAULT_NAMING = {
   workshops: ['一车间', '二车间'],
   products: ['产品甲', '产品乙'],
 };
-/** 平台显示名：用户在「初始设置」里填了公司名称就显示公司名称，否则用内置名 */
 const DEFAULT_BRAND = '全质开源质量平台';
+const DEMO_COMPANIES = new Set([DEFAULT_NAMING.company, '某制造型企业']);
 function brandName() {
-  const s = store.db.settings || {};
-  const b = typeof s.brand === 'string' ? s.brand.trim() : '';
-  return b || DEFAULT_BRAND;
+  const company = currentNaming().company;
+  const name = typeof company === 'string' ? company.trim() : '';
+  return name && !DEMO_COMPANIES.has(name) ? name : DEFAULT_BRAND;
 }
 
 /** 当前生效的命名：org 里的公司/部门优先，其余回落 settings.naming → 内置默认 */
@@ -517,10 +536,8 @@ route('POST', /^\/api\/naming$/, async (req, res) => {
   }
   store.db.settings = store.db.settings || {};
   store.db.settings.naming = newN;
-  const brandIn = typeof body.brand === 'string' ? clean(body.brand) : '';
-  // 公司名称还是内置占位（某制造型企业）时保持平台原名，避免「没填也变」的错觉
-  store.db.settings.brand = brandIn || (company === DEFAULT_NAMING.company ? DEFAULT_BRAND : company);
   store.db.settings.org = Object.assign({}, store.db.settings.org || {}, { company, dept });
+  store.db.settings.brand = brandName();
   if (typeof body.note === 'string') store.db.settings.namingNote = { text: body.note.trim().slice(0, 4000), ts: new Date().toISOString() };
   if (organizationChanged || hasOrganization) store.db.settings.enterpriseTeam = mergedOrganization;
   if (namingChanged || organizationChanged) store.db.settings.enterpriseUpdatedAt = new Date().toISOString();
@@ -4679,6 +4696,7 @@ function handle(req, res) {
 }
 
 module.exports = {
+  latestWorkbenchRelease,
   init, handle, setRuntime, runtime, modelDataAllowed, setDemoCleanupEnabled, stopVoice:voice.close,
   store, registry, agent,
   DATA_DIR, OUTPUT_DIR, PUBLIC_DIR,

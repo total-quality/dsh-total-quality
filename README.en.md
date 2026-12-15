@@ -22,6 +22,10 @@ Quanzhi brings issue tracking, production measurements, supplier and R&D records
 dsh plugin --profile web add dsh-total-quality
 ```
 
+Saving a company name replaces the default workspace title in the header. Keeping the sample name preserves the original title.
+
+Starting with v2.0.61, save your work and confirm the update in the top right when a new version is available. The plugin installs from its original channel and reopens the current module on DSH hosts with live reload. Restart DSH if prompted.
+
 ## Features and screenshots
 
 ### Daily work and issue tracking

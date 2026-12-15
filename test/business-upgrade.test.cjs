@@ -134,6 +134,34 @@ async function serve(t, data, mock = '') {
   return {call,base,stop};
 }
 
+test('enterprise header follows the saved company, even when a legacy brand is stale', async t => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'qip-header-'));
+  t.after(() => fs.rmSync(data, { recursive: true, force: true }));
+  const original = '全质开源质量平台';
+  const first = await serve(t, data);
+  const { defaults } = (await first.call('naming')).body;
+  assert.equal((await first.call('bootstrap')).body.brand, original);
+  const save = (company) => first.call('naming', { method: 'POST', payload: { ...defaults, company, brand: '过期的名称' } });
+  await save('  新城精密部件有限公司  ');
+  assert.equal((await first.call('brand')).body.brand, '新城精密部件有限公司');
+  await save('某制造型企业');
+  assert.equal((await first.call('bootstrap')).body.brand, original);
+  await save(defaults.company);
+  assert.equal((await first.call('brand')).body.brand, original);
+  await first.stop();
+  const old = new Store();
+  await old.init(data, { scale: 'sme' });
+  old.transaction(() => {
+    old.setSetting('org.company', '东湖制造有限公司');
+    old.setSetting('brand', original);
+  });
+  old.persist.close();
+  const restarted = await serve(t, data);
+  assert.equal((await restarted.call('bootstrap')).body.brand, '东湖制造有限公司');
+  assert.equal((await restarted.call('naming')).body.brand, '东湖制造有限公司');
+  await restarted.stop();
+});
+
 test('unified workbench opens an existing workspace locally and retires role-specific access', async t => {
   const data=fs.mkdtempSync(path.join(os.tmpdir(),'qip-unified-'));
   const oldDirectory=path.join(data,'signing-accounts.json');

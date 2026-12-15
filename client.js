@@ -13,6 +13,9 @@
     const h = React.createElement
     const BASE = '/qip-real-workbench'
     const UPDATE_CHANNEL = 'qip-workbench-update'
+    const PANEL = 'qip-real-workbench'
+    // One tab, one module route. The DSH Client context itself is replaced during a hot update.
+    const RESUME = Symbol.for('dsh-total-quality.resume-after-update')
 
     // DSH 入口名与企业品牌相互独立。
     const title = '全质开源质量平台'
@@ -37,13 +40,20 @@
     }
 
     async function findUpdate(manager, signal) {
-      if (bundleId === 'dsh-total-quality') {
+      const mode = bundleId === 'dsh-total-quality' ? 'npm' : 'release'
+      const staged = await fetch(BASE + '/api/plugin-update/staged', { signal })
+      if (staged.ok) {
+        const { update } = await staged.json()
+        if (update) return { ...update, mode, status: 'restart-required' }
+      }
+      if (mode === 'npm') {
         const answer = await manager.listVersions(bundleId, {}, signal)
         if (!answer.ok || answer.value.status !== 'listed') return null
         const result = answer.value
-        const latest = result.versions.find(version => version.bundle && !version.incompatible &&
+        // Published 2.0.60 points its Host entry at the GitHub-only package name.
+        const latest = result.versions.find(version => version.version !== '2.0.60' && version.bundle && !version.incompatible &&
           !version.prerelease && !version.deprecated)
-        return latest ? { from: result.installed, to: latest.version, registry: result.registry, mode: 'npm' } : null
+        return latest ? { from: result.installed, to: latest.version, mode: 'npm' } : null
       }
       const response = await fetch(BASE + '/api/plugin-update/release', { signal })
       if (!response.ok) return null
@@ -51,7 +61,51 @@
       return update ? { ...update, mode: 'release' } : null
     }
 
-    function createUpdates() {
+    function capturePanel(manager, layout, frame) {
+      if (!frame?.isConnected || !layout?.beginNavigation || !manager.setBundleEnabled ||
+          layout.panelInfo.getSnapshot().activePanelId !== PANEL) return null
+      return { manager, layout, frame, hash: frame.contentDocument.location.hash, navigation: layout.beginNavigation() }
+    }
+
+    async function activateUpdate(panel, to) {
+      if (!panel || panel.navigation.aborted) return false
+      const { manager, layout, frame, hash, navigation } = panel
+      // Ask DSH to recompose the already selected bundle. Never deselect it, even temporarily.
+      let live = false
+      try {
+        const applied = await manager.setBundleEnabled(bundleId, true)
+        if (applied.ok && applied.value?.application === 'applied') {
+          const health = await fetch(BASE + '/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+          live = health.ok && (await health.json()).version === to
+        }
+      } catch { /* The on-disk installation succeeded. Keep the restart notice if activation is uncertain. */ }
+      if (navigation.aborted || (!live && frame.isConnected)) return live
+      const resume = { hash: /^#[a-zA-Z][\w-]*$/.test(hash) ? hash : '', to: live ? to : null, expires: Date.now() + 15000 }
+      // DSH drops the main panel selection while re-registering the updated Client.
+      // Respect any navigation the user initiated in the meantime.
+      for (let i = 0; i < 40 && !navigation.aborted; i++) {
+        const active = layout.panelInfo.getSnapshot().activePanelId
+        if (active === null) {
+          window[RESUME] = resume
+          try {
+            layout.selectPanel(PANEL)
+            return live
+          } catch {
+            delete window[RESUME] // The new main slot is still mounting.
+          }
+        } else if (active !== PANEL) return live
+        else if (live && frame.isConnected && i >= 5) {
+          // A Host-only reload kept the Client and the original iframe alive.
+          window[RESUME] = resume
+          frame.contentWindow.location.reload()
+          return true
+        }
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      return live
+    }
+
+    function createUpdates(getLayout) {
       const listeners = new Set()
       let session
       let state = { status: 'hidden' }
@@ -64,13 +118,13 @@
       return {
         start(manager) {
           const controller = new AbortController()
-          const current = { manager, controller }
+          const current = { controller, manager }
           session = current
           void findUpdate(manager, controller.signal).then(candidate => {
-            if (session !== current || !candidate) return
-            current.candidate = candidate
-            const { from, to, mode } = candidate
-            show({ status: 'available', from, to, mode })
+            if (session !== current || !candidate || candidate.to === current.applied) return
+            const { from, to, mode, status = 'available' } = candidate
+            if (status === 'available') current.candidate = candidate
+            show({ status, from, to, mode })
           }).catch(() => {})
           return () => {
             controller.abort()
@@ -79,30 +133,46 @@
             show({ status: 'hidden' })
           }
         },
+        applied(to) {
+          // The replacement Client may have read the staged version before the Host finished reloading.
+          if (session) session.applied = to
+          if (state.to === to) show({ status: 'hidden' })
+        },
         subscribe(listener) {
           listeners.add(listener)
           listener(state)
           return () => listeners.delete(listener)
         },
-        async update() {
+        async update(frame) {
           const current = session
           const candidate = current?.candidate
-          if (candidate?.mode !== 'npm' || current.updating) return
-          const { from, to, registry, mode } = candidate
-          if (!window.confirm(`将全质开源质量平台从 ${from} 更新到 ${to}？请先保存正在编辑的内容。`)) return
+          if (!candidate || current.updating) return
+          const { from, to, mode } = candidate
+          if (!window.confirm(`将全质开源质量平台从 ${from} 更新到 ${to}？更新后会重新打开当前模块，请先保存正在编辑的内容。`)) return
           current.updating = true
           show({ status: 'updating', from, to, mode })
-          let status = 'failed'
+          // The Client watcher can replace this instance before the package operation resolves.
+          let next = { status: 'failed', from, to, mode }
           try {
-            const answer = await current.manager.updateBundle(bundleId, to, { registry })
-            const application = answer.ok && answer.value.result?.application
-            if (['applied', 'restart-required', 'overridden'].includes(application)) {
+            const panel = capturePanel(current.manager, getLayout(), frame)
+            const response = await fetch(BASE + '/api/plugin-update/install', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ version: to }),
+            })
+            const result = await response.json()
+            if (response.ok && result.ok && result.update?.to) {
               current.candidate = undefined
-              status = application
+              next = { status: 'restart-required', ...result.update, mode }
+              if (await activateUpdate(panel, result.update.to)) {
+                next = { status: 'hidden' }
+              }
+            } else if (typeof result.error === 'string') {
+              next.error = result.error
             }
           } catch { /* Report the failed update in the workbench. */ }
           finally { current.updating = false }
-          if (session === current) show({ status, from, to, mode })
+          if (session === current) show(next)
         },
       }
     }
@@ -120,11 +190,18 @@
         if (message.action === 'read') {
           unsubscribe?.()
           activeDocument = doc
+          const resume = window[RESUME]
+          delete window[RESUME]
+          const updated = resume?.to && resume.expires > Date.now()
+          if (updated) updates.applied(resume.to)
           unsubscribe = updates.subscribe(state => {
             if (frame.contentDocument === doc) child.postMessage({ channel: UPDATE_CHANNEL, ...state }, origin)
           })
+          if (updated) {
+            child.postMessage({ channel: UPDATE_CHANNEL, status: 'updated', to: resume.to }, origin)
+          }
         } else if (message.action === 'update' && activeDocument === doc) {
-          void updates.update()
+          void updates.update(frame)
         }
       }
       window.addEventListener('message', receive)
@@ -136,7 +213,10 @@
 
     function QipPage({ updates }) {
       const frame = React.useRef(null)
-      const [src] = React.useState(() => BASE + '/?v=' + Date.now())
+      const [src] = React.useState(() => {
+        const resume = window[RESUME]
+        return BASE + '/?v=' + Date.now() + (resume?.expires > Date.now() ? resume.hash : '')
+      })
       React.useLayoutEffect(() => attachUpdates(frame.current, updates), [updates])
       return h(
         'div',
@@ -173,18 +253,18 @@
     return {
       inject: ['slots'],
       apply(ctx) {
-        const updates = createUpdates()
+        const updates = createUpdates(() => ctx.get?.('layout'))
         ctx.inject(['remote', 'remote.pluginManager', 'remoteAccess'], scope =>
           scope.remoteAccess.whenAccess('pluginManager/listBundles', () => updates.start(scope.remote.pluginManager)),
         )
         ctx.slots.inject('main', () =>
-          ctx.slots.register({ name: 'main', key: 'qip-real-workbench' }, () => h(QipPage, { updates })),
+          ctx.slots.register({ name: 'main', key: PANEL }, () => h(QipPage, { updates })),
         )
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register(
             {
               name: 'sidebar.panellist',
-              id: 'qip-real-workbench',
+              id: PANEL,
               order: 8,
               label: () => title,
             },
