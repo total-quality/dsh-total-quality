@@ -15,7 +15,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| **许可** | MIT（见 [LICENSE.md](LICENSE.md)）：可商用、可修改、可私有化部署、可再分发 |
+| **许可** | MIT（见 [LICENSE.md](../LICENSE.md)），可商用、可修改、可私有化部署、可再分发 |
 | **您要做的** | 保留版权与许可声明；对外分发时随包附带 `LICENSE.md` |
 | **不含** | 任何厂商私有数据、客户资料、认证证书文件。可选的示例数据由程序生成。 |
 | **数据存放** | 业务台账保存在当前 DSH 服务器，模型访问须由主管授权 |
@@ -42,7 +42,7 @@ node --check host.cjs && node --check public/app.js
 | 项目 | 值 |
 | --- | --- |
 | 插件包 | npm 包名为 `dsh-total-quality`，GitHub 安装包名为 `qip-real-workbench`。 |
-| Web profile | 可与 `qip-real` 并列安装，两者分别保存数据 |
+| Web profile | 在当前 DSH 配置中只启用一种[安装渠道](../安装说明.md)。npm 版与 GitHub 版共用入口和默认数据目录，另一个旧插件 `qip-real` 使用独立目录。 |
 | 企业知识库 | 在本机工作台管理上传的资料、版次和原件，并用于检索和体系文件编制。 |
 | 打开方式 | 左侧栏的「全质开源质量平台」→ 主面板整页打开 |
 | 页面地址 | `http://127.0.0.1:<Harness 端口>/qip-real-workbench/`（插件 Host 半托管，同源；面板里用 iframe 承载，样式与 Harness 完全隔离） |
@@ -182,8 +182,7 @@ node --check host.cjs && node --check public/app.js
 node 自检.cjs
 ```
 
-改了 **Host 半**（`index.js / host.cjs / agent-host.cjs / llm-bridge.cjs / db.cjs / tools-dsh.cjs / src/**`）需要重装一次插件让它重新加载：
-`plugin_manager` → `remove_bundle(qip-real-workbench)` → `install_bundle(<本目录绝对路径>)`。
+修改 **Host 半**（`index.js / host.cjs / agent-host.cjs / llm-bridge.cjs / db.cjs / tools-dsh.cjs / src/**`）后，使用源码链接的开发环境需重启 DSH，使用本地安装包的环境需[重新打包并安装](../本机独立安装说明.md)。如仅需恢复侧栏入口，请先按[安装说明](../安装说明.md)核对原有插件的状态，保留现有安装和业务数据。
 只改 `public/**`（页面）则刷新页面即可，无需重装。
 
 ---

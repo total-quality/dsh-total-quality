@@ -7,26 +7,37 @@
 
 Quanzhi brings issue tracking, production measurements, supplier and R&D records, and quality management system (QMS) documents into DeepSeek Harness (DSH). Start with an out-of-tolerance measurement or a rejected batch, assign corrective work, and review the evidence in the same workspace.
 
-![Today workspace with the quality briefing, report-issue buttons, metrics, and open actions](docs/preview/today-workbench.png)
-
-*Screenshots show the v2.0.60 interface with sample records in an isolated workspace.*
-
 ## Getting started
 
-1. In DSH Web, open Add Plugin and enter `dsh-total-quality`. If DSH selects 2.0.60 or the sidebar entry disappeared after an npm update, enter `dsh-total-quality@2.0.61` to install the fix. If you installed from the marketplace or [GitHub](https://github.com/total-quality/dsh-total-quality/releases/latest), keep using that channel so only one bundle is enabled.
-2. Open **全质开源质量平台** in the DSH sidebar. If the entry is missing after installation, refresh DSH Web or restart DSH.
-3. On the welcome screen, choose **体验示例** for sample records or **开始使用** for a blank workspace. Use the profile menu to configure your organization and manage business data.
-4. From Today, click **报一件事** to report an issue. Enter its batch, observations, and evidence, then open the record in Issues to assign and track corrective work.
+### Install from a DeepSeek Harness chat
 
-To install the fixed npm version from the command line, run
+Open a new chat in Standard mode in the DSH window where you want to use Quanzhi. Cloning the repository or running `npm install` alone will not register the sidebar entry. Paste the following message into the chat.
 
-```sh
-dsh plugin --profile web add dsh-total-quality@2.0.61
+```text
+Use plugin_manager in the current DSH profile to install and enable 全质开源质量平台.
+Check all list_bundles pages for qip-real-workbench and dsh-total-quality first.
+If one is installed, enable that bundle and its entry. If both are installed, stop and tell me.
+Only if neither is installed, use install_bundle to install and enable this GitHub release
+https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.61/qip-real-workbench-2.0.61.tgz
+Check all relevant list_plugins pages and report the installed version, activation status, any error and whether a restart is needed.
 ```
+
+- **Manual installation** — For a new installation, open **Plugins → Add Plugin** and enter `dsh-total-quality@2.0.61`. Choose one channel only. Keep any newer version you already have.
+- **Verification** — Click **全质开源质量平台** in the DSH sidebar and check that the [welcome screen](安装说明.md#安装成功后的界面) or Today workspace opens. Save your work and restart DSH if prompted.
+- **Missing sidebar entry** — Check both the bundle and its individual plugin entry. For npm version 2.0.60, update through the same channel to 2.0.61 or a newer compatible release. See the [troubleshooting guide in Chinese](安装说明.md#侧栏没有全质开源质量平台).
+
+### First use
+
+1. On the welcome screen, choose **体验示例** for sample records or **开始使用** for a blank workspace. Use the profile menu to configure your organization and manage business data.
+2. From Today, click **报一件事** to report an issue. Enter its batch, observations, and evidence, then open the record in Issues to assign and track corrective work.
 
 Saving a company name replaces the default workspace title in the header. Keeping the sample name preserves the original title.
 
 Starting with v2.0.61, save your work and confirm the update in the top right when a new version is available. The plugin installs from its original channel and reopens the current module on DSH hosts with live reload. Restart DSH if prompted.
+
+![Today workspace with the quality briefing, report-issue buttons, metrics, and open actions](docs/preview/today-workbench.png)
+
+*Screenshots show the v2.0.60 interface with sample records in an isolated workspace.*
 
 ## Features and screenshots
 
