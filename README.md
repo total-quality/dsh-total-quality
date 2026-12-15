@@ -30,6 +30,7 @@
 只装了一份就检查并启用原包及其条目。两份都有请停下并告知我。
 两者都未安装时，才用 install_bundle 安装并启用下方的 GitHub 发布包。
 https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.61/qip-real-workbench-2.0.61.tgz
+若 GitHub 连接或下载失败，重新确认两个包都未安装后，改用 install_bundle 安装并启用 dsh-total-quality@2.0.61。
 请分页核对 list_plugins 中的条目是否已加载，告诉我版本、是否需要重启。如有失败，请给出具体错误。
 ```
 

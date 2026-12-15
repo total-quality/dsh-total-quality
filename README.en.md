@@ -19,6 +19,8 @@ Check all list_bundles pages for qip-real-workbench and dsh-total-quality first.
 If one is installed, enable that bundle and its entry. If both are installed, stop and tell me.
 Only if neither is installed, use install_bundle to install and enable this GitHub release
 https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.61/qip-real-workbench-2.0.61.tgz
+If the GitHub connection or download fails, check both bundles again.
+Only if neither is installed, use install_bundle to install and enable dsh-total-quality@2.0.61.
 Check all relevant list_plugins pages and report the installed version, activation status, any error and whether a restart is needed.
 ```
 
