@@ -13,13 +13,15 @@ Quanzhi brings issue tracking, production measurements, supplier and R&D records
 
 ## Getting started
 
-1. In DSH Web, open Add Plugin and enter `dsh-total-quality`. You can also add the `qip-real-workbench-*.tgz` bundle from the [latest GitHub release](https://github.com/total-quality/dsh-total-quality/releases/latest) to the same Web profile.
+1. In DSH Web, open Add Plugin and enter `dsh-total-quality`. If DSH selects 2.0.60 or the sidebar entry disappeared after an npm update, enter `dsh-total-quality@2.0.61` to install the fix. If you installed from the marketplace or [GitHub](https://github.com/total-quality/dsh-total-quality/releases/latest), keep using that channel so only one bundle is enabled.
 2. Open **全质开源质量平台** in the DSH sidebar. If the entry is missing after installation, refresh DSH Web or restart DSH.
 3. On the welcome screen, choose **体验示例** for sample records or **开始使用** for a blank workspace. Use the profile menu to configure your organization and manage business data.
 4. From Today, click **报一件事** to report an issue. Enter its batch, observations, and evidence, then open the record in Issues to assign and track corrective work.
 
+To install the fixed npm version from the command line, run
+
 ```sh
-dsh plugin --profile web add dsh-total-quality
+dsh plugin --profile web add dsh-total-quality@2.0.61
 ```
 
 Saving a company name replaces the default workspace title in the header. Keeping the sample name preserves the original title.

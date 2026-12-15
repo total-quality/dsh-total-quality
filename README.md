@@ -24,7 +24,7 @@
 
 ## 快速上手
 
-1. 打开 DSH Web 的「添加插件」，输入 npm 包名 `dsh-total-quality`。也可从 [GitHub 最新发布](https://github.com/total-quality/dsh-total-quality/releases/latest) 获取 `qip-real-workbench-*.tgz`，在同一 Web 配置中安装。
+1. 在 DSH Web 的「添加插件」中输入 `dsh-total-quality`。如果 DSH 显示 2.0.60，或旧版更新后侧栏入口消失，请直接输入 `dsh-total-quality@2.0.61` 安装修复版。通过插件市场或 [GitHub](https://github.com/total-quality/dsh-total-quality/releases/latest) 安装的用户请沿用原渠道，避免同时启用两种安装包。
 2. 安装完成后在 DSH 左侧栏打开「全质开源质量平台」。入口暂未显示时，刷新 DSH Web 或重启 DSH。
 3. 首次打开选择「体验示例」试走流程，或选择「开始使用」建立空白台账。正式使用时，在右上角「我」进入企业设置和数据管理，再按需上传本企业的资料。
 4. 从「今天」点击「报一件事」。以某批轴套尺寸超差为例，登记批次、实测值和现场证据，再到「事项」分派责任、记录措施并跟进验收。
@@ -33,10 +33,10 @@
 
 从 v2.0.61 起，发现新版时请先保存编辑内容，再点击右上角的更新按钮。插件会从原渠道安装，支持热加载时自动回到原模块。出现重启提示时，重启 DSH 即可。旧版入口消失时可按[安装说明](安装说明.md)恢复。
 
-命令行也可以添加 npm 包。
+通过命令行安装 npm 修复版时，可指定版本号。
 
 ```sh
-dsh plugin --profile web add dsh-total-quality
+dsh plugin --profile web add dsh-total-quality@2.0.61
 ```
 
 [完整安装说明](安装说明.md) · [工作台使用与数据迁移](docs/enterprise-onboarding.md)
