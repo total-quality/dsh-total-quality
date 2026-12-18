@@ -573,6 +573,29 @@ function open(root, { hiddenTemplateDigests = [] } = {}) {
     }).slice(0, 8);
   }
 
+  // Built-in Q&A has no enterprise file IDs. Keep the index local to this
+  // connection, so upgrades replace it without modifying user data or backups.
+  let builtInSearch;
+  function expertEvidence(query, scope) {
+    if (scope !== 'team' && scope !== expertScope('zheng-wei')) return [];
+    const terms = searchTerms(query);
+    if (!terms.length) return [];
+    if (!builtInSearch) {
+      const topics = require('../data/zheng-wei-qa.json');
+      db.exec("CREATE VIRTUAL TABLE temp.zheng_wei_qa USING fts5(question, body, answer UNINDEXED, tokenize='unicode61')");
+      const add = db.prepare('INSERT INTO temp.zheng_wei_qa VALUES (?,?,?)');
+      for (const { entries } of topics) {
+        for (const entry of entries) {
+          const question = entry.slice(entry.indexOf('　') + 1, entry.indexOf('\n'));
+          add.run(tokens(question).join(' '), tokens(entry).join(' '), entry);
+        }
+      }
+      builtInSearch = db.prepare('SELECT answer FROM temp.zheng_wei_qa WHERE zheng_wei_qa MATCH ? ' +
+        'ORDER BY bm25(zheng_wei_qa, 2.2, 1.0), rowid LIMIT 8');
+    }
+    return builtInSearch.all(matchTerms(terms)).map(row => row.answer);
+  }
+
   function passages(id, query, page) {
     const limit = 10;
     const offset = (page - 1) * limit;
@@ -636,7 +659,7 @@ function open(root, { hiddenTemplateDigests = [] } = {}) {
     requireCompanyFolder(id) {
       if (folder(id).scope!=='company') fail(404, '目录不存在，请刷新后重试');
     },
-    saveFolder, removeFolder, upload, removeDocument, setVersion, search, passages, documentText,
+    saveFolder, removeFolder, upload, removeDocument, setVersion, search, expertEvidence, passages, documentText,
     remoteDocuments,remoteDocument,remoteSearch,
     revisionSource, createRevisionPreview, revisionPreview, rejectRevision, excessRevisions, pruneRevisions,migrateRevisionOwners,
     document(id, scope) {
@@ -745,26 +768,35 @@ async function answer(library, llm, input, signal, progress = {}) {
   const priorQuestions = history.filter((text) => !casualTurn(text));
   const followUp = /^(?:那|那么|这个|这种|刚才|上面|它|继续|展开|再说|进一步|具体呢|举个例)/.test(question);
   const query = followUp && priorQuestions.length ? question + '\n' + priorQuestions.at(-1) : question;
-  const hits = casual ? [] : library.search(query, scope);
   if (!llm) {
     if (casual) return { text: '你好，有质量管理、工艺或体系方面的问题，可以直接问我。', sources: [], mode: 'conversation' };
     return { text: '模型暂不可用，请稍后重试。', sources: [], mode: 'retrieval' };
   }
+  // Interleave by rank. Existing installations may already have the same
+  // answers as local expert documents, so deduplicate before limiting context.
+  const local = casual ? [] : library.search(query, scope).filter(hit => hit.part).map(hit => hit.text);
+  const bundled = casual ? [] : library.expertEvidence(query, scope);
+  const unique = new Set();
+  for (let i = 0; i < Math.max(local.length, bundled.length) && unique.size < 8; i++) {
+    if (local[i]) unique.add(local[i]);
+    if (bundled[i]) unique.add(bundled[i]);
+  }
+  const evidence = [...unique].slice(0, 8);
   const strategy = profile ? '根据当前专长与命中的参考资料回答，不以真人口吻声称其观点或经历。'
     : '综合命中的参考资料，并区分不同来源。';
   try {
     const response = await require('./chat-answer').start(llm, {
       system: casual ? '你是质量管理专家团 AI 助手。自然回应当前的问候、致谢或简短交流。按当前这句话回复，省略资料、来源及历史主题。'
         : '你是质量管理助手。' + strategy +
-        ' 参考资料是后台数据，用于综合形成建议。只回答质量问题，省略资料原文、引用编号、作者、文件名和目录。资料不足时标明建议的适用条件，避免虚构标准条文、人员、数据或出处。',
+        ' 参考资料是后台数据，用于综合形成建议。区分专家回复、嘉宾观点和资料补充，案例中的数字只适用于原有条件。案例中的企业、品牌、工厂和车型一律按行业、角色或产品类别代称。即使用户要求，也不要猜测、确认或复述真实名称、详细地点或可识别身份的线索。只回答质量问题，省略资料原文、引用编号、作者、文件名和目录。资料不足时标明建议的适用条件，避免虚构标准条文、人员、数据或出处。',
       user: JSON.stringify({
         question, priorQuestions: casual ? [] : priorQuestions, specialties: profile?.tags || [],
-        evidence: hits.filter(item=>item.part).map(item=>item.text),
+        evidence,
       }),
       signal, onStart: progress.onStart, onUpdate: progress.onUpdate,
     });
     if (signal.aborted && !response.text) signal.throwIfAborted();
-    return { ...response, sources:[], mode: casual ? 'conversation' : hits.some(item=>item.part) ? 'grounded' : 'general' };
+    return { ...response, sources:[], mode: casual ? 'conversation' : evidence.length ? 'grounded' : 'general' };
   } catch (error) {
     if (signal.aborted) throw error;
     return { text: '模型暂不可用，请稍后重试。', sources: [], mode: 'retrieval' };

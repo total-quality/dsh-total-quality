@@ -18,13 +18,13 @@ Use plugin_manager in the current DSH profile to install and enable 全质开源
 Check all list_bundles pages for qip-real-workbench and dsh-total-quality first.
 If one is installed, enable that bundle and its entry. If both are installed, stop and tell me.
 Only if neither is installed, use install_bundle to install and enable this GitHub release
-https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.61/qip-real-workbench-2.0.61.tgz
+https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.63/qip-real-workbench-2.0.63.tgz
 If the GitHub connection or download fails, check both bundles again.
-Only if neither is installed, use install_bundle to install and enable dsh-total-quality@2.0.61.
+Only if neither is installed, use install_bundle to install and enable dsh-total-quality@2.0.63.
 Check all relevant list_plugins pages and report the installed version, activation status, any error and whether a restart is needed.
 ```
 
-- **Manual installation** — For a new installation, open **Plugins → Add Plugin** and enter `dsh-total-quality@2.0.61`. Choose one channel only. Keep any newer version you already have.
+- **Manual installation** — For a new installation, open **Plugins → Add Plugin** and enter `dsh-total-quality@2.0.63`. Choose one channel only. Keep any newer version you already have.
 - **Verification** — Click **全质开源质量平台** in the DSH sidebar and check that the [welcome screen](安装说明.md#安装成功后的界面) or Today workspace opens. Save your work and restart DSH if prompted.
 - **Missing sidebar entry** — Check both the bundle and its individual plugin entry. For npm version 2.0.60, update through the same channel to 2.0.61 or a newer compatible release. See the [troubleshooting guide in Chinese](安装说明.md#侧栏没有全质开源质量平台).
 
@@ -75,7 +75,7 @@ Complete the QMS questionnaire with the certification type and product scope, th
 | Entry | What you can do |
 | --- | --- |
 | Xiaozhi | Look up documents, organize records, and analyze a case in context. |
-| Ask a Question | Open the expert directory to ask a general question or choose a specialist area. |
+| Ask a Question | Open the expert directory to ask a general question or choose a specialist area. Zheng Wei’s assistant draws on 547 Q&As across 34 topics. Cases refer to companies by role or industry. The bundled references stay out of the company file list. |
 | Quality Tool Skills | Analyze measurements with SPC and process capability, or use gauge R&R, FMEA, DOE, and Pareto analysis. |
 | Report Center | Generate reports from workspace records and export supported results to Word or Excel. |
 | Mobile Layout Preview | Preview narrow-screen layouts for Today, the AI assistant, and issue reporting from the Help menu. |

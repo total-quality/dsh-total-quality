@@ -1,6 +1,6 @@
 {
   "name": "qip-real-workbench",
-  "version": "2.0.61",
+  "version": "2.0.63",
   "private": false,
   "type": "module",
   "scripts": {
@@ -53,6 +53,7 @@
     "db.cjs",
     "tools-dsh.cjs",
     "src/**/*.js",
+    "src/data/zheng-wei-qa.json",
     "src/lib/voice-hotwords.txt",
     "src/package.json",
     "public/**/*",

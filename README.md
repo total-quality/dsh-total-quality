@@ -29,12 +29,12 @@
 分页查 list_bundles，找 qip-real-workbench 和 dsh-total-quality。
 只装了一份就检查并启用原包及其条目。两份都有请停下并告知我。
 两者都未安装时，才用 install_bundle 安装并启用下方的 GitHub 发布包。
-https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.61/qip-real-workbench-2.0.61.tgz
-若 GitHub 连接或下载失败，重新确认两个包都未安装后，改用 install_bundle 安装并启用 dsh-total-quality@2.0.61。
+https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.63/qip-real-workbench-2.0.63.tgz
+若 GitHub 连接或下载失败，重新确认两个包都未安装后，改用 install_bundle 安装并启用 dsh-total-quality@2.0.63。
 请分页核对 list_plugins 中的条目是否已加载，告诉我版本、是否需要重启。如有失败，请给出具体错误。
 ```
 
-- **手动安装**　如果当前对话无法管理插件，且还没安装全质，可在「插件」→「添加插件」输入 `dsh-total-quality@2.0.61` 并确认。两种方式选一种即可，已装新版无需降级。
+- **手动安装**　如果当前对话无法管理插件，且还没安装全质，可在「插件」→「添加插件」输入 `dsh-total-quality@2.0.63` 并确认。两种方式选一种即可，已装新版无需降级。
 - **检查安装结果**　展开 DSH 左侧栏，点击「全质开源质量平台」，能打开[欢迎页](安装说明.md#安装成功后的界面)或「今天」工作台即可。若提示需要重启，先保存工作再重启 DSH。
 - **找不到入口**　如果 DSH 显示已安装却没有入口，尤其是 npm 版 2.0.60，请按[侧栏入口排查](安装说明.md#侧栏没有全质开源质量平台)检查。
 
@@ -89,7 +89,7 @@ https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.61/qip
 | 入口 | 使用方式 |
 | --- | --- |
 | 小质 | 从右上角打开助手，结合当前事项或企业资料，查文件、整理记录和分析线索。 |
-| 问问题 | 从「知识与团队」打开专家团，进入综合问答或选择专家方向。 |
+| 问问题 | 从「知识与团队」打开专家团，进入综合问答或选择专家方向。郑伟老师的 AI 分身内置 34 个主题、547 条问答，案例以行业或角色代称企业，保留嘉宾和资料补充的标注。问答仅供专家检索，不出现在企业知识库文件列表中。 |
 | 质量工具 Skill | 对导入的测量使用 SPC 控制图、过程能力分析和量具 R&R，也可开展 FMEA、DOE 或帕累托分析。 |
 | 报表中心 | 按台账生成质量报告与统计结果，按对应功能导出 Word 或 Excel。 |
 | 移动端适配 | 从「帮助」查看「今天」、AI 助手和现场报事的窄屏界面预览。 |
