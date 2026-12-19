@@ -335,7 +335,7 @@ global.Scale = {
     qtPick: (a) => {
       document.getElementById('qtOverlay').classList.remove('show');
       if (a.w) global.QWizard.open(a.w);
-      else Actions.aiQuick({ q: a.ai || ('请用「' + a.name + '」方法帮我分析当前的质量问题。') });
+      else return global.XiaoZhi.draft(a.ai || ('请用「' + a.name + '」方法帮我分析当前的质量问题。'), { newConversation: true });
     },
     wzRun: (a) => global.QWizard.run(a.key),
     wzSample: (a) => { if (global.QWizard && global.QWizard.open) global.QWizard.open(a.key); },
@@ -459,10 +459,15 @@ global.Scale = {
       });
     },
     issueCreate: async () => {
-      const body = UI.readForm(document.querySelector('.dm-panel'));
+      const panel = document.querySelector('.dm-panel');
+      if (!panel || panel.dataset.submitting) return;
+      const body = UI.readForm(panel);
       if (!body.title) return toast('请填写问题简述', 'warn');
       try {
-        const r = await API.post('/qip-real-workbench/api/issues', body);
+        panel.dataset.submitting = '1';
+        panel.dataset.request ||= crypto.randomUUID();
+        const r = await API.post('/qip-real-workbench/api/issues', {...body,clientRequestId:panel.dataset.request});
+        if (!panel.isConnected) { toast('已保存'); return; }
         closeModal();
         const res = { 同构问题: r.去重检测?.疑似同构, 重复发生判定: r.定级建议, 知识库匹配: r.知识库匹配 };
         const dups = (res.同构问题 || []).filter((x) => x.相似度 >= 0.45);
@@ -476,7 +481,7 @@ global.Scale = {
           footer: `${act('升级为 8D 项目', 'projectFromIssue', { id: r.row.id }, 'btn btn-primary')}${act('让 AI 分析', 'issueAi', { id: r.row.id, title: body.title }, 'btn btn-ai')}${act('关闭', '__closeModal', {}, 'btn')}`,
         });
         refresh();
-      } catch (e) { toast('发现问题失败：' + e.message, 'err'); }
+      } catch (e) { delete panel.dataset.submitting; toast('发现问题失败：' + e.message, 'err'); }
     },
     issueAi: (a) => { closeModal(); Actions.aiQuick({ q: '针对新发现的问题 ' + a.id + '（' + a.title + '），请给出：①同构问题与重复发生判断 ②按置信度排序的根因假设与验证方法 ③临时围堵措施 ④是否需要升级为 8D 项目' }); },
     filterIssues: () => toast('列表已按条件显示全部问题', 'ok'),
@@ -738,7 +743,7 @@ global.Scale = {
       const rows = [['时间', '操作人', '插件', '动作', '参数', '结果摘要', '用途']].concat((r.rows || []).map((x) => [dt(x.ts), x.user, x.plugin, x.action, JSON.stringify(x.params || {}), x.resultSummary, x.purpose]));
       const csv = rows.map((line) => line.map((c) => '"' + String(c === undefined || c === null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
       const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-      const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = '审计日志_' + new Date().toISOString().slice(0, 10) + '.csv'; a2.click();
+      const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = '审计日志_' + dt(new Date()).slice(0, 10) + '.csv'; a2.click();
       toast('审计日志已导出', 'ok');
     },
 
@@ -1214,8 +1219,9 @@ global.Scale = {
       const data = await API.get('/qip-real-workbench/api/data/management');
       const rows = dataCounts(data.remove, data.labels);
       if (!rows.length) return toast('当前没有可移除的已确认示例', 'warn');
+      if (data.statusOnly?.length) rows.push(['仅改状态', data.statusOnly.join('、') + '（已计入质量问题）']);
       if (!(await askConfirm('仅移除示例', rows,
-        '已修改、存在引用和来源不明的记录会保留。企业知识库和真实业务记录也会保留。',
+        '已补充内容、有业务引用或来源不明的记录会保留。企业知识库和真实业务记录也会保留。',
         { sub: '本次将移除以下示例', label: '移除示例', danger: true }))) return;
       const { removed } = await API.post('/qip-real-workbench/api/data/demo/remove', { token: data.token });
       toast('已移除 ' + Object.values(removed).reduce((sum, count) => sum + count, 0) + ' 条示例记录', 'ok');

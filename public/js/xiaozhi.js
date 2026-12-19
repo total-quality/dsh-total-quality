@@ -69,12 +69,15 @@
     return result.rows;
   }
   async function activateSession(id) {
+    const previousSession = session;
     const result = await API.get(chatsPath + '/' + encodeURIComponent(id), historyScope);
+    if (session !== previousSession) return false;
     if (!result.ok || !Array.isArray(result.row?.messages)) throw new Error('无法载入这段会话');
     session = result.row.id;
     sessionEditable = result.row.editable !== false;
     messages = result.row.messages.map(({ content, ...message }) => ({ ...message, text: content || '' }));
     rememberSession(session);
+    return true;
   }
   function restore() {
     if (restoreTask) return restoreTask;
@@ -255,16 +258,23 @@
     }
   }
 
-  async function draft(text) {
+  async function draft(text, { newConversation = false } = {}) {
     const question = String(text || '').trim();
     if (!question) return;
+    // 首次从质量工具打开面板时，无需恢复最近一段历史对话。
+    if (newConversation && !restoreTask) restoreTask = Promise.resolve();
     display(true);
     await restore();
     if (revisionTarget) {
       UI.toast('请先处理输入框中的文件修订草稿。','warn');
       return;
     }
-    if (!sessionEditable) resetConversation();
+    if (newConversation) {
+      // 旧回答仍由原会话保存，后续流式回调不能再更新当前面板。
+      request = null;
+      historyError = '';
+    }
+    if (newConversation || !sessionEditable) resetConversation();
     historyView = false;
     const previous = input.value.trim();
     input.value = previous && previous !== question ? previous + '\n\n' + question : question;
@@ -298,7 +308,7 @@
     await deliver(reply, (options) => API.answer('/qip-real-workbench/api/chat/stream', {
       mode: 'xiaozhi', text: question, sessionId: session, history, issueId, revisionFileId,
     }, reply, options));
-    if ((reply.text || reply.answerId) && !reply.historyWarning) rememberSession(session);
+    if (messages.includes(reply) && (reply.text || reply.answerId) && !reply.historyWarning) rememberSession(session);
   }
 
   async function reviseFile(file) {
@@ -411,7 +421,7 @@
     render();
     try {
       if (id !== session) {
-        await activateSession(id);
+        if (!await activateSession(id)) return;
         input.value = '';
       }
       historyView = false;

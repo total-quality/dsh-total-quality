@@ -75,8 +75,8 @@
       tool: 'stat_regression', custom: 'scatter',
     },
     controlchart: {
-      title: '控制图绘制', desc: '计算控制限并判异（I-MR / Xbar-R / Xbar-S / EWMA）。',
-      fields: [{ key: 'charId', label: '平台特性', type: 'char', required: false }, { key: 'values', label: '或粘贴数据（I-MR 用）', type: 'textarea', rows: 3, def: '12.01,11.98,12.03,11.96,12.00,12.05,11.94,11.99,12.02,12.04,11.97,12.01,12.00,11.95,12.03,11.99,12.02,11.98,12.01,12.00' }, { key: 'chartType', label: '图类型', type: 'select', def: 'I-MR', options: ['I-MR', 'EWMA'] }],
+      title: '控制图绘制', desc: '计算控制限并判异。选用平台特性时读取近 7 天的测量数据，留空时使用下方数据。',
+      fields: [{ key: 'charId', label: '平台特性', type: 'char', required: false, def: '' }, { key: 'values', label: '或粘贴数据（I-MR / EWMA）', type: 'textarea', rows: 3, def: '12.01,11.98,12.03,11.96,12.00,12.05,11.94,11.99,12.02,12.04,11.97,12.01,12.00,11.95,12.03,11.99,12.02,11.98,12.01,12.00' }, { key: 'chartType', label: '图类型', type: 'select', def: 'I-MR', options: ['I-MR', 'EWMA'] }],
       tool: 'stat_control_chart_calc',
     },
     ttest: {
@@ -301,11 +301,11 @@
       if (o === null || o === undefined) return;
       if (Array.isArray(o)) {
         if (!o.length) { rows.push([prefix, '（空）']); return; }
-        if (typeof o[0] !== 'object') { o.forEach((v) => rows.push([prefix, v])); return; }
+        if (!o.some((item) => item != null && typeof item === 'object')) { o.forEach((v) => rows.push([prefix, v])); return; }
         const keys = [];
         o.slice(0, 500).forEach((it) => Object.keys(it || {}).forEach((k) => { if (keys.indexOf(k) < 0) keys.push(k); }));
         rows.push([prefix + ' · 字段', keys.join(' | ')]);
-        o.slice(0, 500).forEach((it) => rows.push([prefix + ' · 记录', keys.map((k) => it[k]).map(csvCell).join(' | ')]));
+        o.slice(0, 500).forEach((it) => rows.push([prefix + ' · 记录', keys.map((k) => it?.[k]).map(csvCell).join(' | ')]));
         return;
       }
       if (typeof o !== 'object') { rows.push([prefix, o]); return; }
@@ -376,7 +376,21 @@
     let html = '';
     // 控制图
     if (name === 'stat_control_chart_calc' || name === 'spc_control_chart') {
-      html += controlChart({ points: res.点位 || res.全部点值 || res.控制图点位 || [], ucl: res.控制限 && res.控制限.UCL, cl: res.控制限 && res.控制限.CL, lcl: res.控制限 && res.控制限.LCL });
+      const plot = (series) => {
+        const limits = series.控制限 || {};
+        const points = series.点位明细?.map((p,index) => ({
+          value:p.值, outOfControl:p.超限, alarm:p.判异, ucl:p.UCL, lcl:p.LCL,
+          label:'第 ' + (p.序号 ?? index+1) + ' 点', time:p.时间 ? UI.dt(p.时间) : '',
+        })) || series.点位 || series.全部点值 || series.控制图点位 || [];
+        return controlChart({points, ucl:limits.UCL, cl:limits.CL, lcl:limits.LCL});
+      };
+      html += plot(res);
+      if (res.波动图?.点位明细?.length) html += '<h4>' + esc(res.波动图.名称) + '</h4>' + plot(res.波动图);
+      // Pasted samples have no timestamps. Keep their order and omit the empty time row.
+      if (Array.isArray(res.时间) && res.时间.every(t => t == null)) {
+        res = {...res};
+        delete res.时间;
+      }
     }
     if (name === 'stat_describe' && res.__hist) {
       html += histogramChart(res.__hist.分箱, res.__hist.lsl, res.__hist.usl);
@@ -394,10 +408,10 @@
     if (typeof obj !== 'object') return esc(String(obj));
     if (Array.isArray(obj)) {
       if (!obj.length) return '<span style="color:#8791a5;">（空）</span>';
-      if (typeof obj[0] !== 'object') return '<div style="font-size:12px;line-height:1.9;">' + obj.slice(0, 200).map((x) => esc(String(x))).join('、') + (obj.length > 200 ? ' …（共 ' + obj.length + ' 项）' : '') + '</div>';
+      if (!obj.some((item) => item != null && typeof item === 'object')) return '<div style="font-size:12px;line-height:1.9;">' + obj.slice(0, 200).map((x) => x == null ? '—' : esc(String(x))).join('、') + (obj.length > 200 ? ' …（共 ' + obj.length + ' 项）' : '') + '</div>';
       const keys = [];
-      obj.slice(0, 12).forEach((o) => Object.keys(o).forEach((k) => { if (keys.indexOf(k) < 0 && keys.length < 12) keys.push(k); }));
-      return '<div class="tbl-wrap">' + table(keys, obj.slice(0, 60).map((o) => keys.map((k) => genericCell(o[k])))) + (obj.length > 60 ? '<div style="font-size:11px;color:#8791a5;margin-top:4px;">显示前 60 条，共 ' + obj.length + ' 条</div>' : '') + '</div>';
+      obj.slice(0, 12).forEach((o) => Object.keys(o || {}).forEach((k) => { if (keys.indexOf(k) < 0 && keys.length < 12) keys.push(k); }));
+      return '<div class="tbl-wrap">' + table(keys, obj.slice(0, 60).map((o) => keys.map((k) => genericCell(o?.[k])))) + (obj.length > 60 ? '<div style="font-size:11px;color:#8791a5;margin-top:4px;">显示前 60 条，共 ' + obj.length + ' 条</div>' : '') + '</div>';
     }
     const entries = Object.entries(obj).filter(([k]) => k !== 'ok' && k !== '__hist');
     const simple = entries.filter(([, v]) => v === null || typeof v !== 'object');
@@ -513,10 +527,14 @@
         if (factors.length < 2) throw new Error('请至少填写 2 个因子');
         args = { factors, design: vals.design, replicates: vals.replicates || 2, response: vals.response || '响应值' };
       } else if (w.tool === 'stat_control_chart_calc') {
-        if (vals.values) args.values = parseNums(vals.values);
-        else if (vals.charId) args.charId = vals.charId;
+        if (vals.charId) args.charId = vals.charId;
+        else {
+          const parts = String(vals.values || '').split(/[\s,，;；]+/).filter(Boolean);
+          if (!parts.length) throw new Error('请选择平台特性或粘贴数据');
+          args.values = parts.map(Number);
+          if (!args.values.every(Number.isFinite)) throw new Error('测量数据中有无效数值，请核对后再计算');
+        }
         args.chartType = vals.chartType || 'I-MR';
-        if (!args.values && !args.charId) throw new Error('请选择平台特性或粘贴数据');
       } else if (w.tool === 'stat_describe') {
         if (vals.values) args = { values: parseNums(vals.values) };
         else if (vals.charId) args = { charId: vals.charId, days: 30 };

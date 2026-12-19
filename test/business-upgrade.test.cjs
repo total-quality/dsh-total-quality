@@ -20,7 +20,7 @@ async function serve(t, data, mock = '') {
       host.handle(req,res);
     });
     host.init().then(() => {
-      if (process.argv[2] && !['local-policy','photo-policy'].includes(process.argv[2])) {
+      if (process.argv[2] && !['local-policy','photo-policy','skill-chat'].includes(process.argv[2])) {
         host.store.transaction(()=>host.store.setSetting('modelDataMode','approved'));
       }
       if (process.argv[2]==='local-policy') {
@@ -53,6 +53,10 @@ async function serve(t, data, mock = '') {
       if (process.argv[2]==='photo-policy') host.setRuntime({model:'isolated-vision',llm:{async complete({photo,user}) {
         if (photo?.mediaType!=='image/png' || photo.data[0]!==137 || user!=='检查照片表面') throw Error('视觉请求未收到原图');
         return {model:'isolated-vision',text:'可见表面有一条深色线，需现场确认。'};
+      }}});
+      if (process.argv[2] === 'skill-chat') host.setRuntime({model:'isolated-test',llm:{async complete({user}) {
+        const {history=[]} = JSON.parse(user);
+        return {finishReason:'stop',text:'历史角色=' + history.map(row=>row.role).join(',')};
       }}});
       if (process.argv[2] === 'qms') host.setRuntime({model:'isolated-test', llm:{async complete({user}) {
         const {locations=[],excerpts}=JSON.parse(user);
@@ -133,6 +137,22 @@ async function serve(t, data, mock = '') {
   }
   return {call,base,stop};
 }
+
+test('Xiaozhi excludes the current follow-up from history and keeps skills separate', async t => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(),'qip-skill-chat-'));
+  const {base} = await serve(t,data,'skill-chat');
+  t.after(()=>fs.rmSync(data,{recursive:true,force:true}));
+  async function ask(sessionId,text) {
+    const res = await fetch(base+'chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({mode:'xiaozhi',sessionId,text})});
+    assert.equal(res.status,200);
+    const events = (await res.text()).split('\n').filter(line=>line.startsWith('data: {')).map(line=>JSON.parse(line.slice(6)));
+    return events.find(event=>event.type==='done')?.content;
+  }
+  assert.equal(await ask('xz-skill-why','用5Why排查根因'),'历史角色=');
+  assert.equal(await ask('xz-skill-why','继续分析'),'历史角色=user,assistant');
+  assert.equal(await ask('xz-skill-8d','请以 8D 工作法为框架'),'历史角色=');
+});
 
 test('enterprise header follows the saved company, even when a legacy brand is stale', async t => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'qip-header-'));
@@ -1188,4 +1208,50 @@ test('platform templates and expert sources are hidden while generation and expe
 
   await stop();
   fs.rmSync(dir,{recursive:true,force:true});
+});
+
+test('manual demo removal recognizes only provable status switches and invalidates stale previews',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qip-status-only-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const {call,stop}=await serve(t,dir);
+  await call('data/demo',{method:'POST'});
+  const issue='issues/'+encodeURIComponent('#QI-S-0116');
+  await call(issue,{method:'PUT',payload:{status:'QRQC 跟踪'}});
+  const plan=(await call('data/management')).body;
+  assert.deepEqual(plan.statusOnly,['#QI-S-0116']);
+  assert.equal(plan.remove.issues,48);
+  await call(issue,{method:'PUT',payload:{status:'监控中'}});
+  await call('data/demo/remove',{method:'POST',payload:{token:plan.token},status:409});
+  const fresh=(await call('data/management')).body;
+  assert.deepEqual(fresh.statusOnly,['#QI-S-0116']);
+  const removed=(await call('data/demo/remove',{method:'POST',payload:{token:fresh.token}})).body.removed;
+  assert.equal(removed.issues,48);
+  assert.equal((await call('health')).body.counts.issues,0);
+  await stop();
+});
+
+test('signatures, evidence, receipts and business links protect status-only examples',()=>{
+  const demo=require('../src/lib/demo-data');
+  const {changeIssue}=require('../src/lib/quality-state');
+  const store=new Store();
+  demo.load(store,'sme');
+  const id='#QI-S-0116',issue=store.col('issues').get(id);
+  changeIssue(store,issue,{status:'QRQC 跟踪'},'test');
+  const plan=(db,hasEvidence=()=>false)=>demo.preview(db,()=>false,undefined,undefined,{includeStatusOnly:true,hasEvidence});
+  assert.deepEqual(demo.preview(store.db,()=>false).statusOnly,[]);
+  assert.deepEqual(plan(store.db).statusOnly,[id]);
+  assert.deepEqual(plan(store.db,i=>i===id).statusOnly,[]);
+  assert.equal(plan(store.db,i=>i==='#QI-S-0121').candidates.has('issues/#QI-S-0121'),false);
+  for(const mutate of [
+    (db,row)=>row.history.at(-1).signature='signed',
+    (db,row)=>row.receipt={id:'signed'},
+    (db,row)=>row.owner='业务人员',
+    (db,row)=>row.history.at(-1).note='实测记录',
+    db=>db.todos.push({id:'real-task',issueId:id}),
+    db=>delete db.meta.demoRecords['issues/'+id],
+  ]){
+    const copy=structuredClone(store.db);
+    mutate(copy,copy.issues.find(x=>x.id===id));
+    assert.equal(plan(copy).candidates.has('issues/'+id),false);
+  }
 });

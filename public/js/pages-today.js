@@ -227,14 +227,14 @@
           '<div class="tz-pills">' + statusPills + '</div>' +
           '<div class="tz-pills">' + sevPills + '</div>' +
           '<div class="tz-pills">' + wsPills + '</div>' +
-          '<div class="tz-search"><input id="tzQ" placeholder="搜编号、现象、工位、责任人…" value="' + esc(F.q || '') + '">' +
+          '<div class="tz-search"><input id="tzQ" placeholder="搜编号、问题、责任人、上报人…" value="' + esc(F.q || '') + '">' +
           act('搜索', 'tdSearch', {}, 'btn btn-sm') + '</div>' +
         '</div>' +
         '<div class="tz-sum">共 <b>' + r.total + '</b> 条 · 未关闭 <b>' + r.open + '</b> 条 · A 级 <b>' +
           r.high + '</b> 条 · 已立课题 <b>' + r.linked + '</b> 条' +
           (dirty ? pill(false, '清除筛选', { reset: 1 }) : '') + '</div>' +
         card('事项清单', '', table(['编号', '问题', '等级', '状态', '车间 / 工位', '责任人', '来源', '关联课题', '已开'], rows,
-          { empty: '这个条件下没有事项' })) +
+          { mobileLabels:true, empty: '这个条件下没有事项' })) +
         (r.pages > 1 ? '<div class="tz-sum" aria-label="分页">' +
           (r.page>1 ? act('上一页','tdFilter',{page:r.page-1},'btn btn-sm') : '') +
           ' 第 ' + r.page + ' / ' + r.pages + ' 页 ' +

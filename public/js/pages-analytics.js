@@ -303,6 +303,7 @@
       const controls = data ? card('示例数据', '', `
         <p>成功上传企业知识库文件或导入业务记录后，系统会自动移除可确认的示例。知识库里的模板和其他文件都会保留。</p>
         ${data.demoCleanupPending ? '<p role="status">示例将在当前操作结束后自动清理。</p>' : ''}
+        ${data.statusOnly?.length ? '<p>有 ' + data.statusOnly.length + ' 条示例仅切换过状态，可点击「仅移除示例」核对编号。</p>' : ''}
         <p>${removable ? '可移除 ' + removable + ' 条示例记录。' : '当前没有可移除的已确认示例。'}${retained ? ' 另有 ' + retained + ' 条示例因已修改、存在引用或关联资料而保留。' : ''} 旧版来源无法确认的记录继续保留。</p>
         <div class="qip-business-actions"><button class="btn ${removable ? '' : 'btn-primary'}" type="button" data-act="loadDemo" ${data.demoCleanupPending ? 'disabled' : ''}>${removable || retained ? '补齐示例数据' : '载入示例数据'}</button>
         <button class="btn btn-primary" type="button" data-act="removeDemo" ${removable ? '' : 'disabled'}>仅移除示例</button></div>`) +

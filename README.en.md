@@ -9,6 +9,8 @@ Quanzhi brings issue tracking, production measurements, supplier and R&D records
 
 ## Getting started
 
+**The main branch contains version 2.0.70 for local workspaces.** Each quality tool starts a separate Xiaozhi conversation. This revision also fixes control charts, Beijing timestamps, sample approval dates, and sample removal. For these changes, [download the source](https://github.com/total-quality/dsh-total-quality/archive/refs/heads/main.zip) and [install it locally](本机独立安装说明.md). The chat instructions below use a previously published package.
+
 ### Install from a DeepSeek Harness chat
 
 Open a new chat in Standard mode in the DSH window where you want to use Quanzhi. Cloning the repository or running `npm install` alone will not register the sidebar entry. Paste the following message into the chat.

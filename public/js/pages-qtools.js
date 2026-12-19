@@ -404,7 +404,7 @@
     ask(name) {
       const t = TOOLS.filter((x) => x.n === name)[0];
       const q = t ? t.p : ('帮我用「' + name + '」分析当前最严重的质量问题。');
-      if (global.Actions && global.Actions.aiQuick) global.Actions.aiQuick({ q });
+      return global.XiaoZhi.draft(q, { newConversation: true });
     },
   };
 })(window);

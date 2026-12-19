@@ -839,7 +839,7 @@ route('POST', /^\/api\/workflows\/([^/]+)\/decision$/, async (req, res, id) => {
   if (wf.status !== 'pending' || approver.status !== 'pending') {
     return sendJson(res, 409, { ok: false, error: '该审批已经处理' });
   }
-  const at = new Date().toISOString();
+  const at = workflowEventTime(wf);
   const opinion = String(body.opinion || '').trim().slice(0, 2000);
   const row = store.transaction(() => {
     const next = approvers.map((person) => person === approver
@@ -872,7 +872,7 @@ route('POST', /^\/api\/workflows\/([^/]+)\/resubmit$/, async (req, res, id) => {
   }
   const content = String(body.content || '').trim().slice(0, 10000);
   if (!content) return sendJson(res, 400, { ok: false, error: '请填写修改后的审批内容' });
-  const at = new Date().toISOString();
+  const at = workflowEventTime(wf);
   const round = (wf.round || 1) + 1;
   const user = signature?.name || wf.applicant || '当前用户';
   const row = store.transaction(() => {
@@ -896,10 +896,19 @@ route('GET', /^\/api\/workflows\/([^/]+)\/history$/, async (req, res, id) => {
   sendJson(res, 200, { ok:true, workflow:{ ...workflowView(req, wf), history:workflowHistory(wf) } });
 });
 
+function workflowEventTime(wf) {
+  const now = Date.now();
+  if ([wf.createdAt,...workflowHistory(wf).map(event => event.at)].some(at => Date.parse(at) > now)) {
+    throw Object.assign(Error('当前时间早于这张审批单的已有记录，请核对电脑时间后再操作。'),{status:409});
+  }
+  return new Date(now).toISOString();
+}
+
 function workflowHistory(wf) {
   return wf.history || [
     { action:'提交', at:wf.createdAt, user:wf.applicant, round:1, content:wf.content },
-    ...(wf.approvers || []).filter((person) => person.at && person.status !== 'pending').map((person) => ({
+    ...(wf.approvers || []).filter((person) => person.at && person.status !== 'pending')
+      .sort((a,b) => Date.parse(a.at) - Date.parse(b.at)).map((person) => ({
       action:person.status === 'approved' ? '批准' : '退回', at:person.at, user:person.name, opinion:person.opinion, round:1,
     })),
   ];
@@ -1278,13 +1287,14 @@ route('POST', /^\/api\/chat\/stream$/, async (req, res) => {
   if (previous && (!chatMatches(previous,scope,!req.employeeWorkbench) || !chatAccess(req,previous,true))) return sendJson(res,404,{ok:false,error:'未找到可继续的会话'});
   const history = previous ? chatList(previous,true).slice(-24).filter(message=>!message.sources?.some(source=>source.kind==='远程知识库'))
     : !req.employeeWorkbench && Array.isArray(body.history) ? body.history : [];
+  // 保存本次提问前先截取历史，避免把当前问题同时作为前文发送。
+  const routingHistory = allowBusiness && previous ? history : (previous?.messages || []).filter(row=>row.questionOnly===true);
   const record = body.saveHistory === false ? null : openSavedTurn(req,sessionId,scope,body.text,!allowBusiness && !body.issueId);
   const { signal, send, close } = openChatStream(res);
   send({type:'session',sessionId});
   let sources;
   try {
     const baseline = chatContext.route(body.text,history);
-    const routingHistory = allowBusiness && previous ? history : (previous?.messages || []).filter(row=>row.questionOnly===true);
     const request = xiaozhi && !selectedIssue && !revise
       ? await chatContext.resolve(body.text,routingHistory,baseline,{
         llm:allowBusiness ? runtime.llm : connectedModel,signal,mask:agent.maskSensitive,
@@ -1332,7 +1342,7 @@ route('POST', /^\/api\/chat\/stream$/, async (req, res) => {
       }
       const result = await answerQuestionOnly(
         body.issueId ? '请给出现场质量异常的根因分析方法、假设排序和验证步骤。' : body.text,
-        scope.mode === 'rdq' ? 'rdq' : 'quality',previous,{
+        scope.mode === 'rdq' ? 'rdq' : 'quality',{messages:routingHistory},{
           signal,
           onStart:answerId=>send({type:'status',message:'正在生成回答…',answerId}),
           onUpdate:(text,answerId)=>send({type:'content',text,answerId}),
@@ -1481,7 +1491,7 @@ route('GET', /^\/api\/matters$/, async (req,res) => {
   const matchStatus = (row,status) => !status || (status === 'open' ? qualityState.isOpen(row) : row.status === status);
   const keyword = String(q.keyword || '').trim().toLowerCase();
   const selected = all.filter((row) => matchStatus(row,q.status) && (!q.severity || row.severity === q.severity) &&
-    (!q.workshop || row.workshop === q.workshop) && (!keyword || [row.id,row.title,row.description,row.station,row.owner]
+    (!q.workshop || row.workshop === q.workshop) && (!keyword || [row.id,row.title,row.description,row.station,row.owner,row.reporterName,row.workshop]
       .some((field) => String(field || '').toLowerCase().includes(keyword)))).sort(matterOrder);
   const parsedPage = Number(q.page || 1);
   const size = 50;
@@ -2163,11 +2173,12 @@ route('POST', /^\/api\/data\/(?:demo|reset)$/, async (req, res) => {
   });
   sendJson(res, 200, { ok: true, ...result });
 });
-function demoPlan() {
+function demoPlan({ includeStatusOnly = false } = {}) {
   return demoData.preview(store.db,
     (id) => !store.persist || supplierFiles().hasMaterials(id),
     identity.memberHasAccount,
-    (id) => !store.persist || supplierFiles().hasMaterials(rdLibraryKey(id)));
+    (id) => !store.persist || supplierFiles().hasMaterials(rdLibraryKey(id)),
+    { includeStatusOnly, hasEvidence: id => employeeAttachments(id).length > 0 });
 }
 const demoCleanupMarker = () => 'demo-cleanup:' + currentScale();
 let demoCleanupEnabled = true;
@@ -2209,9 +2220,9 @@ function finishDemoCleanup(allowedRequests = 0) {
 }
 route('GET', /^\/api\/data\/management$/, async (req, res) => {
   management(req);
-  const { remove, retained, token } = demoPlan();
+  const { remove, retained, statusOnly, token } = demoPlan({ includeStatusOnly:true });
   const clear = Object.fromEntries(CLEAR_COLLECTIONS.map((key) => [key, store.col(key).count()]));
-  sendJson(res, 200, { ok: true, labels: demoData.names, remove, retained, token, clear, demoCleanupPending: demoCleanupPending() });
+  sendJson(res, 200, { ok: true, labels: demoData.names, remove, retained, statusOnly, token, clear, demoCleanupPending: demoCleanupPending() });
 });
 route('POST', /^\/api\/data\/demo\/remove$/, async (req, res) => {
   management(req);
@@ -2219,7 +2230,7 @@ route('POST', /^\/api\/data\/demo\/remove$/, async (req, res) => {
   if (demoCleanupBusy(1)) {
     return sendJson(res, 409, { ok: false, error: '请等当前对话或业务操作结束后再移除示例' });
   }
-  const plan = demoPlan();
+  const plan = demoPlan({ includeStatusOnly:true });
   if (token !== plan.token) return sendJson(res, 409, { ok: false, error: '可移除范围已更新，请重新预览确认' });
   const removed = Object.keys(plan.remove).length ? store.transaction(() => {
     const counts = demoData.remove(store, plan);
@@ -4600,7 +4611,7 @@ function init() {
     const firstRun = store.needsInitialization();
     const interrupted = store.col('pendingActions').find((row) => row.status === 'executing');
     if (firstRun || store.needsMigration || !store.db.meta.countsValidated || !store.db.meta.demoRecords ||
-        !store.db.meta.rdExampleNamesNumbered || interrupted.length) store.transaction(() => {
+        !store.db.meta.rdExampleNamesNumbered || !store.db.meta.demoSubmissionTimesChecked || interrupted.length) store.transaction(() => {
       if (firstRun) {
         const defaults = require('./src/data/seed').defaultSettings();
         defaults.org = { company: DEFAULT_NAMING.company, dept: DEFAULT_NAMING.dept };
@@ -4628,6 +4639,10 @@ function init() {
         store.db.meta.countsValidated = 1;
       }
       store.db.meta.demoRecords ||= firstRun ? {} : demoData.legacyMatches(store.db, scale, addSampleModules);
+      if (!store.db.meta.demoSubmissionTimesChecked) {
+        demoData.repairDemoSubmissions(store,scale);
+        store.db.meta.demoSubmissionTimesChecked = true;
+      }
       migrateRdExampleNames();
       for (const action of interrupted) {
         store.col('pendingActions').update(action.id, { status: 'failed', result: '应用重启，执行结果需人工核对' });
@@ -4655,7 +4670,8 @@ function init() {
 function handle(req, res) {
   const pathname = new URL(req.url || '/', 'http://x').pathname || '/';
   const deletingConversation = req.method === 'DELETE' && /^\/api\/chats\//.test(pathname);
-  if (deletingConversation || /^\/api\/(?:sqm\/(?:library\/|ai\/chat$)|qms\/|(?:enterprise-kb|voice)(?:\/|$))/.test(pathname)) {
+  const issuePath = ['/api/matters','/api/today/work','/api/issues'].includes(pathname) || pathname.startsWith('/api/issues/');
+  if (issuePath || deletingConversation || /^\/api\/(?:sqm\/(?:library\/|ai\/chat$)|qms\/|(?:enterprise-kb|voice)(?:\/|$))/.test(pathname)) {
     const origin = req.headers.origin;
     const fetchSite = req.headers['sec-fetch-site'];
     if (['cross-site', 'same-site'].includes(fetchSite) ||
@@ -4663,7 +4679,7 @@ function handle(req, res) {
       return sendJson(res, 403, { ok: false, error: '请从当前平台页面访问此接口' });
     }
   }
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  if (!issuePath) res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }

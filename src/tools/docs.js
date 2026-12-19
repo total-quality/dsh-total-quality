@@ -369,7 +369,7 @@ define({
   parameters: { type: 'object', properties: { limit: { type: 'number' } } },
   run(args) {
     const rows = store.col('reports').all().slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-    return { ok: true, 报表数: rows.length, 清单: rows.slice(0, args.limit || 20).map((r) => ({ 编号: r.id, 类型: r.type, 标题: r.title, 期间: r.period, 格式: r.format, 状态: r.status === 'published' ? '已发布' : '草稿', 生成时间: (r.createdAt || '').slice(0, 16).replace('T', ' '), 下载: r.downloadUrl })) };
+    return { ok: true, 报表数: rows.length, 清单: rows.slice(0, args.limit || 20).map((r) => ({ 编号: r.id, 类型: r.type, 标题: r.title, 期间: r.period, 格式: r.format, 状态: r.status === 'published' ? '已发布' : '草稿', 生成时间: Number.isFinite(Date.parse(r.createdAt)) ? localStamp(new Date(r.createdAt)) : '—', 下载: r.downloadUrl })) };
   },
 });
 

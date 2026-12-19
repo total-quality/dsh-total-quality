@@ -748,7 +748,8 @@ function seed(store, now = new Date()) {
     ['改进项目立项', '#QP-0415 漆面颗粒（出口批次）立项申请', '王磊', 'approved', '#QP-0415', 'A 级问题，涉及出口交付，同意立项。'],
   ];
   wf.forEach((w, i) => {
-    const d = dayAgo(i < 2 ? i : 5 + i, 10);
+    // dayAgo's second argument is an offset, not the hour of the day.
+    const d = dayAgo(i < 2 ? i : 5 + i);
     store.db.workflows.push({
       id: 'OA-2026-' + String(1030 + i), type: w[0], title: w[1], applicant: w[2], status: w[3],
       relatedId: w[4], content: w[5],
@@ -790,7 +791,7 @@ function seed(store, now = new Date()) {
   for (let i = 0; i < 12; i++) {
     store.db.audit.push({
       id: 'AU-' + String(1270 + i),
-      ts: iso(dayAgo(i, 8)), user: ['李雪', '王磊', '张涛', '刘婷'][i % 4],
+      ts: iso(dayAgo(i)), user: ['李雪', '王磊', '张涛', '刘婷'][i % 4],
       plugin: ['@MES', '@SPC', '@ERP', '@OA', '@FIN', '知识库'][i % 6],
       action: ['查询测量数据', '控制图判异', '批次追溯', '发起审批', '收益测算', '案例检索'][i % 6],
       params: { sample: true }, resultSummary: '初始审计记录', purpose: '初始数据初始化',

@@ -26,7 +26,19 @@
   }
   function num(n, d) { return (n === null || n === undefined || n === '' || isNaN(n)) ? '—' : Number(n).toFixed(d === undefined ? 2 : d); }
   function pct(n, d) { return (n === null || n === undefined || isNaN(n)) ? '—' : Number(n).toFixed(d === undefined ? 1 : d) + '%'; }
-  function dt(s) { return s ? String(s).slice(0, 16).replace('T', ' ') : '—'; }
+  // Match the business day used by imports and generated reports (UTC+08:00).
+  // Date-only and unzoned values are already calendar values in that zone.
+  function dt(value) {
+    if (value == null || value === '') return '—';
+    const text = String(value).trim();
+    if (typeof value === 'string' && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(text)) {
+      const match = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?)?$/.exec(text);
+      return match ? match[1] + (match[2] ? ' ' + match[2] : '') : '—';
+    }
+    const time = new Date(value).getTime();
+    const local = new Date(time + 8 * 3600000);
+    return Number.isFinite(+local) ? local.toISOString().slice(0,16).replace('T',' ') : '—';
+  }
   function day(s) { return s ? String(s).slice(0, 10) : '—'; }
   function bar(p, color) {
     const w = Math.max(0, Math.min(100, Number(p) || 0));

@@ -70,6 +70,7 @@ function legacyMatches(db, scale, extras) {
     }
   }
   compare(main, seeded);
+  compare(['workflows'], {workflows: seeded.workflows.map(oldWorkflow)});
   if (!db.issues.some((row) => legacy[keyOf('issues', row)])) return {};
   // The other two seeders ran immediately after the main seeder on a fresh database.
   for (const [group, time] of [
@@ -93,6 +94,45 @@ function legacyMatches(db, scale, extras) {
     compare(group, baseline);
   }
   return legacy;
+}
+
+// Older demo generators added ten hours to submission and pre-filled decisions.
+// Rebuild their exact fingerprints without applying this offset to user data.
+const legacyOffset = 10 * 3600000;
+function oldWorkflow(row) {
+  const later = iso => new Date(Date.parse(iso) + legacyOffset).toISOString();
+  return {...row,createdAt:later(row.createdAt),updatedAt:later(row.updatedAt),
+    approvers:row.approvers.map(p=>p.at ? {...p,at:later(p.at)} : p)};
+}
+
+function repairDemoSubmissions(store, scale, now = Date.now()) {
+  const {meta,workflows} = store.db;
+  const first = scale === 'sme' ? 'OA-S-0001' : 'OA-2026-1030';
+  const row = workflows.find(w => w.id === first);
+  if (!row || row.submission) return;
+  const submitted = Date.parse(row.createdAt);
+  const corrected = submitted - legacyOffset;
+  const decisions = [...(row.history || []).slice(1),...(row.approvers || [])]
+    .filter(event => event.at).map(event => Date.parse(event.at));
+  if (!Number.isFinite(corrected) || corrected > now || decisions.some(t => !(t >= corrected)) ||
+      !(submitted > now || decisions.some(t => t < submitted))) return;
+  const sample = fixture(scale, new Date(corrected)).workflows.find(w => w.id === first);
+  const original = oldWorkflow(sample);
+  const key = keyOf('workflows',row);
+  const digest = hash(original);
+  const recorded = meta.demoRecords?.[key];
+  // Legacy installations without a hash must match creation time and original submission.
+  if (recorded ? recorded !== digest : Date.parse(meta.createdAt) !== corrected) return;
+  const start = row.history?.[0];
+  if (row.title !== original.title || row.applicant !== original.applicant || row.type !== original.type ||
+      row.relatedId !== original.relatedId || (start ? start.action !== '提交' || start.at !== row.createdAt ||
+        start.user !== original.applicant || start.content !== original.content || start.signature : hash(row) !== digest)) return;
+  const fixed = {...row,createdAt:sample.createdAt};
+  if (row.updatedAt === row.createdAt) fixed.updatedAt = fixed.createdAt;
+  if (start) fixed.history = [{...start,at:fixed.createdAt}, ...row.history.slice(1)];
+  store.replace('workflows',workflows.map(w => w===row ? fixed : w));
+  // A processed demo remains a modified record and must survive demo cleanup.
+  meta.demoRecords[key] = hash(sample);
 }
 
 function referencesBlockedId(value, blocked) {
@@ -137,7 +177,30 @@ function load(store, scale, extras, reusable = new Map()) {
   return { seeded, skipped };
 }
 
-function preview(db, hasSupplierFiles, hasMemberAccount = () => false, hasProjectFiles = () => false) {
+// Manual removal can include verified status-only examples.
+// Reconstruct its original snapshot in memory, never by matching titles or ID prefixes.
+function onlyStatusChanged(row, originalHash) {
+  const { statusTransitions: moves, ...original } = row;
+  if (!Array.isArray(moves) || !moves.length || !Array.isArray(row.history) ||
+      row.history.length !== moves.length + 1 || row.history[0]?.action !== '发现问题') return false;
+  for (const [i, move] of moves.entries()) {
+    const entry = row.history[i+1];
+    if (!move?.from || !move.to || !move.at || move.from === move.to ||
+        (i && move.from !== moves[i-1].to) || Object.keys(move).length !== 3 ||
+        entry?.action !== '更新问题' || entry.ts !== move.at || entry.note !== move.from + ' → ' + move.to ||
+        Object.keys(entry).some(k => !['ts','user','action','note'].includes(k))) return false;
+  }
+  const last = moves.at(-1);
+  if (row.status !== last.to || row.closedAt !== (last.to === '已关闭' ? last.at : null)) return false;
+  original.status = moves[0].from;
+  original.closedAt = null;
+  original.updatedAt = row.createdAt;
+  original.history = row.history.slice(0,1);
+  return hash(original) === originalHash;
+}
+
+function preview(db, hasSupplierFiles, hasMemberAccount = () => false, hasProjectFiles = () => false,
+                 { includeStatusOnly = false, hasEvidence = () => false } = {}) {
   const records = db.meta.demoRecords || {};
   const candidates = new Map();
   const byId = new Map();
@@ -151,12 +214,17 @@ function preview(db, hasSupplierFiles, hasMemberAccount = () => false, hasProjec
     for (const row of db[collection]) {
       const key = keyOf(collection, row);
       if (!Object.hasOwn(records, key)) continue;
-      if (hash(row) !== records[key] || (collection === 'suppliers' && hasSupplierFiles(row.id)) ||
+      const digest = hash(row);
+      const changed = digest !== records[key];
+      const statusOnly = changed && includeStatusOnly && collection === 'issues' &&
+        onlyStatusChanged(row,records[key]);
+      if ((changed && !statusOnly) || (collection === 'issues' && hasEvidence(row.id)) ||
+          (collection === 'suppliers' && hasSupplierFiles(row.id)) ||
           (collection === 'members' && hasMemberAccount(row.id)) || (collection === 'rdprojects' && hasProjectFiles(row.id))) {
         retained[collection] = (retained[collection] || 0) + 1;
         continue;
       }
-      const candidate = { key, collection, row };
+      const candidate = { key, collection, row, digest, statusOnly };
       candidates.set(key, candidate);
       add(byId, normalizedId(row.id), candidate);
       if (collection === 'members' || collection === 'suppliers') {
@@ -200,7 +268,9 @@ function preview(db, hasSupplierFiles, hasMemberAccount = () => false, hasProjec
   }
   const keys = [...candidates.keys()].sort();
   for (const { collection } of candidates.values()) remove[collection] = (remove[collection] || 0) + 1;
-  return { remove, retained, token: hash(keys.map((key) => [key, records[key]])), candidates };
+  const statusOnly = keys.filter(key => candidates.get(key).statusOnly).map(key => candidates.get(key).row.id);
+  // Re-check the live snapshot on confirmation, including any intervening transitions.
+  return { remove, retained, statusOnly, token: hash(keys.map(key => [key, candidates.get(key).digest])), candidates };
 }
 
 function remove(store, plan) {
@@ -218,4 +288,4 @@ function prune(db) {
   for (const key of Object.keys(records)) if (!existing.has(key)) delete records[key];
 }
 
-module.exports = { names, rdProjectExamples, numberRdExamples, legacyMatches, load, preview, remove, prune };
+module.exports = { names, rdProjectExamples, numberRdExamples, legacyMatches, repairDemoSubmissions, load, preview, remove, prune };

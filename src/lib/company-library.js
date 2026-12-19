@@ -505,52 +505,6 @@ function open(root, { hiddenTemplateDigests = [] } = {}) {
     catch (error) { console.warn('[qip-real-workbench] 企业知识库文件待清理：' + error.message); }
   }
 
-  function remoteScope(actor) {
-    const date=today();
-    const base={where:"f.scope='company' AND f.id NOT LIKE 'employee-submission%' AND f.id NOT LIKE 'business-import%' AND "+effective,
-      args:[date,date,date]};
-    if (actor.role==='manager') return base;
-    if (actor.role!=='worker' || !actor.workshop) return {where:'0',args:[]};
-    return {
-      where:base.where+" AND d.revisionState='released' "+
-        'AND EXISTS(SELECT 1 FROM employee_doc_scopes s WHERE s.documentId=d.id AND s.workshop=?) '+
-        "AND (?='' OR d.product='' OR d.product=?) AND (?='' OR d.process='' OR d.process=?)",
-      args:[...base.args,actor.workshop,actor.product||'',actor.product||'',actor.process||'',actor.process||''],
-    };
-  }
-  const remoteFields='d.id,d.name,d.documentNumber,d.revision,d.effectiveFrom,d.product,d.process,d.chunkCount,d.size,f.name AS folderName';
-  function remoteDocuments(actor,{q='',product='',process='',limit=30,offset=0}) {
-    const view=remoteScope(actor);
-    const filters=view.where+
-      " AND (?='' OR d.product='' OR d.product=?) AND (?='' OR d.process='' OR d.process=?) "+
-      "AND (?='' OR instr(lower(d.name),lower(?))>0 OR instr(lower(d.documentNumber),lower(?))>0 OR instr(lower(f.name),lower(?))>0)";
-    const args=[...view.args,product,product,process,process,q,q,q,q];
-    const from=' FROM documents d JOIN folders f ON f.id=d.folderId WHERE '+filters;
-    const total=db.prepare('SELECT COUNT(*) AS count'+from).get(...args).count;
-    const rows=db.prepare('SELECT '+remoteFields+from+' ORDER BY d.documentNumber,d.name,d.id LIMIT ? OFFSET ?').all(...args,limit,offset);
-    return {rows,total};
-  }
-  function remoteDocument(actor,id) {
-    const {where,args}=remoteScope(actor);
-    return db.prepare('SELECT '+remoteFields+' FROM documents d JOIN folders f ON f.id=d.folderId WHERE d.id=? AND '+where).get(id,...args);
-  }
-  function remoteSearch(actor,query) {
-    const words=searchTerms(query);
-    if (!words.length) return [];
-    const {where,args}=remoteScope(actor);
-    const hits=db.prepare('SELECT '+remoteFields+
-      ',e.part,e.text AS excerpt FROM word_index JOIN excerpts e ON e.id=word_index.rowid '+
-      'JOIN documents d ON d.id=e.documentId JOIN folders f ON f.id=d.folderId '+
-      'WHERE word_index MATCH ? AND e.part>0 AND '+where+' ORDER BY bm25(word_index,2.2,1.0),e.id LIMIT 36')
-      .all(matchTerms(words),...args);
-    const counts=new Map();
-    return hits.filter(hit=>{
-      const count=(counts.get(hit.id)||0)+1;
-      counts.set(hit.id,count);
-      return count<=2;
-    }).slice(0,8).map(hit=>({...hit,excerpt:hit.excerpt.slice(0,1000)}));
-  }
-
   function search(query, scope, textOnly = false, { product = '', process = '', documentIds, strictScope = false } = {}) {
     const words = searchTerms(query);
     if (!words.length || documentIds && !documentIds.length) return [];
@@ -660,7 +614,7 @@ function open(root, { hiddenTemplateDigests = [] } = {}) {
       if (folder(id).scope!=='company') fail(404, '目录不存在，请刷新后重试');
     },
     saveFolder, removeFolder, upload, removeDocument, setVersion, search, expertEvidence, passages, documentText,
-    remoteDocuments,remoteDocument,remoteSearch,
+
     revisionSource, createRevisionPreview, revisionPreview, rejectRevision, excessRevisions, pruneRevisions,migrateRevisionOwners,
     document(id, scope) {
       const found = row.get(id);

@@ -20,6 +20,10 @@
 
 ## 快速上手
 
+**当前源码为 2.0.70 本机版。** 企业文件和事项在本机管理。质量工具切换时，小质会新开对话并填入当前工具的问题。此版本也修复了控制图绘制、北京时间显示、示例审批时间和示例数据清理。
+
+要使用这次更新，请[下载当前源码](https://github.com/total-quality/dsh-total-quality/archive/refs/heads/main.zip)，解压后按[本机源码安装](本机独立安装说明.md)操作。下方对话指令使用已发布的安装包，版本可能与源码不同。
+
 ### 在 DeepSeek Harness 对话中安装
 
 首次安装，或输入 `安装 https://github.com/total-quality/dsh-total-quality` 后左侧没有入口，请在要使用全质的 DSH 窗口新建**标准模式**对话，复制下面整段发送。只下载源码或运行 `npm install` 不会添加侧栏入口。

@@ -246,7 +246,8 @@ function seedSme(store, now = new Date()) {
   [['永久对策审批', '#QP-S002 扭矩波动 - 扳手校验纳入日常', '陈立', 'pending', '费用 ¥0.3 万，月度节省返工 ¥1.1 万。'],
     ['客户投诉闭环', '#QP-S001 定位销漏装 - 客户 8D 回复', '孙鹏', 'pending', '已回复客户，等待关闭确认。'],
     ['改善提案奖励', '郭亮：冲压废料分类回收提案', '赵大勇', 'approved', '月省废料处理费 ¥0.18 万，奖励 ¥300。']].forEach((w, i) => {
-    const d = dayAgo(i, 10);
+    // dayAgo's second argument is an offset, not the hour of the day.
+    const d = dayAgo(i);
     store.db.workflows.push({
       id: 'OA-S-' + stamp(1 + i), type: w[0], title: w[1], applicant: w[2], status: w[3],
       relatedId: i === 0 ? '#QP-S002' : i === 1 ? '#QP-S001' : '', content: w[4],
@@ -296,7 +297,7 @@ function seedSme(store, now = new Date()) {
   // 审计
   for (let i = 0; i < 8; i++) {
     store.db.audit.push({
-      id: 'AU-S-' + stamp(1 + i), ts: iso(dayAgo(i, 8)), user: ['周建国', '陈立', '刘畅', '王芳'][i % 4],
+      id: 'AU-S-' + stamp(1 + i), ts: iso(dayAgo(i)), user: ['周建国', '陈立', '刘畅', '王芳'][i % 4],
       plugin: ['本平台', '@MES', '知识库'][i % 3],
       action: ['查询测量数据', '控制图判异', '案例检索', '发起审批'][i % 4],
       params: {}, resultSummary: '初始审计记录', purpose: '初始数据初始化',
