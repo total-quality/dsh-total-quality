@@ -20,13 +20,26 @@
   /* ---------------- 小工具 ---------------- */
   function todayStr() {
     try {
-      return new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
+      return new Date().toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'long' });
     } catch (e) { return ''; }
   }
-  function daysSince(t) {
-    const d = new Date(t);
-    if (isNaN(d.getTime())) return 0;
-    return Math.max(0, Math.round((Date.now() - d.getTime()) / 86400000));
+  function submitted(row) {
+    return '<span style="white-space:nowrap;font-variant-numeric:tabular-nums">'+esc(dt(row.createdAt || row.ts))+'</span>';
+  }
+  // An unzoned legacy record already represents Beijing wall time.
+  function instant(raw) {
+    const s=String(raw || '').trim();
+    if (/^\d{4}-\d\d-\d\d$/.test(s)) return Date.parse(s+'T00:00:00+08:00');
+    return Date.parse(/[zZ]$|[+-]\d\d:?\d\d$/.test(s)?s:s.replace(' ','T')+'+08:00');
+  }
+  function openDuration(row) {
+    if (row.teamPaused || ['已撤回','已终止','已取消'].includes(row.status)) return '—';
+    const start=instant(row.createdAt || row.ts);
+    const closed=row.done || ['已关闭','已完成','已归档','已结案'].includes(row.status);
+    const end=closed ? instant(row.closedAt || row.completedAt) : Date.now();
+    const days=Math.floor((end-start)/86400000);
+    if (!Number.isFinite(days) || days<0) return '—';
+    return days===0 ? '不足 1 天' : days+' 天';
   }
   function sevChip(s) {
     return tag(s || '—', s === 'A' ? 'red' : s === 'B' ? 'orange' : 'gray');
@@ -144,7 +157,7 @@
 
         '<div class="tz-grid">' +
           '<div>' +
-            card('工作中最该盯的', '按等级与已开天数排序',
+            card('工作中最该盯的', '编号下为提交时间（北京时间）',
               work ? tinyTable(issues.rows || []) : empty('事项加载失败'),
               act('全部事项 →', 'goto', { page: 'matters' }, 'btn btn-sm')) +
           '</div>' +
@@ -168,13 +181,13 @@
     if (!rows.length) return empty('暂无在办事项');
     const body = rows.map((i) => ({
       cells: [
-        '<b>' + esc(i.id) + '</b>',
+        '<b>' + esc(i.id) + '</b><div class="tz-mini">' + submitted(i) + '</div>',
         esc(i.title),
         sevChip(i.severity),
         statusChip(i.status),
         stCell(i),
         esc(i.owner || '—'),
-        daysSince(i.createdAt) + ' 天',
+        openDuration(i),
       ],
       __act: 'issueDetail', __args: { id: i.id },
     }));
@@ -208,19 +221,20 @@
         cells: [
           '<b>' + esc(i.id) + '</b>',
           esc(i.title),
+          submitted(i),
           sevChip(i.severity),
           statusChip(i.status),
           stCell(i),
           esc(i.owner || '—'),
           esc(i.source || '—'),
           i.projectId ? '<b>' + esc(i.projectId) + '</b>' : '<span class="tz-mini">未立课题</span>',
-          daysSince(i.createdAt) + ' 天',
+          openDuration(i),
         ],
         __act: 'issueDetail', __args: { id: i.id },
       }));
 
       const dirty = !!(F.status || F.sev || F.ws || F.q);
-      return head('事项', '一条问题从发现到关闭 · 默认按「最该先处理」排序，不按登记时间',
+      return head('事项', '时间均为北京时间 · 在办事项按等级优先，同等级先提交的排在前面',
         act('＋ 报一件事', 'newIssue', {}, 'btn btn-primary') +
         act('让小质过一遍', 'tdAsk', { q: '把在办的问题过一遍，按可能拖成客诉的风险排序，并说明理由。' }, 'btn')) +
         '<div class="tz-filters">' +
@@ -233,7 +247,7 @@
         '<div class="tz-sum">共 <b>' + r.total + '</b> 条 · 未关闭 <b>' + r.open + '</b> 条 · A 级 <b>' +
           r.high + '</b> 条 · 已立课题 <b>' + r.linked + '</b> 条' +
           (dirty ? pill(false, '清除筛选', { reset: 1 }) : '') + '</div>' +
-        card('事项清单', '', table(['编号', '问题', '等级', '状态', '车间 / 工位', '责任人', '来源', '关联课题', '已开'], rows,
+        card('事项清单', '', table(['编号', '问题', '提交时间', '等级', '状态', '车间 / 工位', '责任人', '来源', '关联课题', '已开'], rows,
           { mobileLabels:true, empty: '这个条件下没有事项' })) +
         (r.pages > 1 ? '<div class="tz-sum" aria-label="分页">' +
           (r.page>1 ? act('上一页','tdFilter',{page:r.page-1},'btn btn-sm') : '') +

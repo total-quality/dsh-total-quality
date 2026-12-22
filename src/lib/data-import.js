@@ -18,7 +18,7 @@ const aliases = {
       title: ['问题描述', '问题', '标题', 'title'], description: ['详细描述', '描述', 'description'],
       model: ['产品', 'model'], workshop: ['车间', 'workshop'], station: ['工位', 'station'],
       source: ['来源', 'source'], severity: ['等级', 'severity', '级别'], owner: ['责任人', 'owner'],
-      status: ['状态', 'status'], createdAt: ['登记时间', '时间', 'createdat'],
+      status: ['状态', 'status'], createdAt: ['登记时间', '提交时间', '上报时间', '时间', 'createdat'],
       batch: ['批次', '批次号', '批号', 'batch'], externalIssueNumber: ['事项编号', '问题编号', '编号', 'issueid'],
       occurredAt: ['发生日期', '发生时间', 'occurredat'],
     },

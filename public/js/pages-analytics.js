@@ -200,8 +200,8 @@
           <div style="font-size:11.5px;color:#5e6b85;margin-top:4px;">${esc(r.描述)}</div>
           <div style="font-size:11.5px;color:#1a56db;margin-top:4px;">→ ${esc(r.建议动作)}</div></div>`).join('') || empty('未发现显著风险', '✅'))}
       ${card('市场来源问题清单', '共 ' + market.length + ' 起',
-        table(['编号', '产品', '问题', '等级', '状态', '责任人', '登记时间', ''],
-          market.map((r) => ({ __act: 'issueDetail', __args: { id: r.id }, cells: ['<b>' + esc(r.id) + '</b>', esc(r.model), esc(r.title), sevTag(r.severity), statusTag(r.status), esc(r.owner), day(r.createdAt), act('AI 生成客诉回复草稿', 'aiQuick', { q: '为问题 ' + r.id + '（' + r.title + '）生成对外客诉回复草稿，口径要与在改项目一致，发送前需人工确认' }, 'btn btn-sm')] }))))}
+        table(['编号', '产品', '问题', '等级', '状态', '责任人', '提交时间（北京时间）', ''],
+          market.map((r) => ({ __act: 'issueDetail', __args: { id: r.id }, cells: ['<b>' + esc(r.id) + '</b>', esc(r.model), esc(r.title), sevTag(r.severity), statusTag(r.status), esc(r.owner), esc(dt(r.createdAt || r.ts)), act('AI 生成客诉回复草稿', 'aiQuick', { q: '为问题 ' + r.id + '（' + r.title + '）生成对外客诉回复草稿，口径要与在改项目一致，发送前需人工确认' }, 'btn btn-sm')] }))))}
       <div class="footer-note">${brand()} · 市场质量</div>`;
     },
   };

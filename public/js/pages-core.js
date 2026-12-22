@@ -46,7 +46,7 @@
         ${act('📥 导入问题（Excel / CSV）', 'importFile', { target: 'issues' }, 'btn btn-primary btn-sm')}
       </div>
       <div class="grid g4" style="margin-bottom:14px;">
-        ${kpi({ ico: '📋', label: '问题总数', value: rows.length, delta: '本月新增 ' + rows.filter((r) => (r.createdAt || '').slice(0, 7) === new Date().toISOString().slice(0, 7)).length, act: 'filterIssues', args: {} })}
+        ${kpi({ ico: '📋', label: '问题总数', value: rows.length, delta: '本月新增 ' + rows.filter((r) => dt(r.createdAt || r.ts).slice(0, 7) === dt(Date.now()).slice(0, 7)).length, act: 'filterIssues', args: {} })}
         ${kpi({ ico: '🚨', label: '未关闭 A 级', value: open.filter((r) => r.severity === 'A').length, color: '#e5484d', icoBg: '#feece8', delta: '需 2h 响应 / 24h 围堵', deltaColor: '#e5484d' })}
         ${kpi({ ico: '🔄', label: '已关联改进项目', value: rows.filter((r) => r.projectId).length, color: '#7a5af8', icoBg: '#f0ebff', delta: '升级率 ' + ((rows.filter((r) => r.projectId).length / (rows.length || 1)) * 100).toFixed(1) + '%' })}
         ${kpi({ ico: '✅', label: '已关闭', value: rows.filter((r) => r.status === '已关闭').length, color: '#18a058', icoBg: '#e8f7ee', delta: '关闭率 ' + ((rows.filter((r) => r.status === '已关闭').length / (rows.length || 1)) * 100).toFixed(1) + '%' })}
@@ -114,10 +114,10 @@
       const list = rows.filter((r) => String(r.severity || '').toUpperCase() === sev);
       const openCnt = list.filter((r) => r.status !== '已关闭').length;
       const body = list.length
-        ? table(['编号', '产品', '车间/工位', '问题描述', '来源', '状态', '责任人', '关联项目'],
+        ? table(['编号', '产品', '车间/工位', '问题描述', '提交时间（北京时间）', '来源', '状态', '责任人', '关联项目'],
           list.map((r) => ({
             __act: 'issueDetail', __args: { id: r.id },
-            cells: ['<b>' + esc(r.id) + '</b>', esc(r.model), esc(r.workshop) + (r.station ? (r.station.indexOf(r.workshop) === 0 ? '·' + esc(r.station.slice(r.workshop.length).replace(/^[·\-\s]+/, '')) : '·' + esc(r.station)) : ''), esc(r.title), tag(r.source, r.source === 'AI 质检' ? 'purple' : r.source === 'MES' ? 'navy' : r.source === '市场' ? 'green' : 'gray'), statusTag(r.status), esc(r.owner || '—'), r.projectId ? tag(r.projectId, 'blue') : '—'],
+            cells: ['<b>' + esc(r.id) + '</b>', esc(r.model), esc(r.workshop) + (r.station ? (r.station.indexOf(r.workshop) === 0 ? '·' + esc(r.station.slice(r.workshop.length).replace(/^[·\-\s]+/, '')) : '·' + esc(r.station)) : ''), esc(r.title), esc(dt(r.createdAt || r.ts)), tag(r.source, r.source === 'AI 质检' ? 'purple' : r.source === 'MES' ? 'navy' : r.source === '市场' ? 'green' : 'gray'), statusTag(r.status), esc(r.owner || '—'), r.projectId ? tag(r.projectId, 'blue') : '—'],
           })), { empty: '该等级暂无问题' })
         : empty('该等级暂无问题', '—');
       return `<details class="acc" ${view.open[sev] ? 'open' : ''}>

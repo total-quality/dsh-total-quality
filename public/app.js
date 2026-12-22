@@ -374,7 +374,8 @@ global.Scale = {
           ['状态', esc(x.status || '—')], ['责任人', esc(x.owner || '—')],
           ['上报人', esc(x.reporterName || '—')],
           ['关联项目', x.projectId ? tag(x.projectId, 'blue') : '—'], ['AI 相似度', Number.isFinite(x.aiSimilarity) ? x.aiSimilarity.toFixed(2) : '—'],
-          ['批次',esc(x.batch || '—')],['发生时间',esc(dt(x.occurredAt || x.createdAt))],['关闭时间', x.closedAt ? dt(x.closedAt) : '—'],
+          ['批次',esc(x.batch || '—')],['提交时间（北京时间）',esc(dt(x.createdAt || x.ts))],
+          ['发生时间（北京时间）',esc(dt(x.occurredAt))],['关闭时间（北京时间）',esc(dt(x.closedAt))],
           ['问题描述', esc(x.description || '—'), true],
           ...(Object.hasOwn(x,'total')||x.criterion ? [
             ['不良数量',esc(String(x.quantity??'—'))],['涉及总数',esc(String(x.total??'—'))],

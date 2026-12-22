@@ -12,6 +12,7 @@ const path = require('path');
 const { randomUUID } = require('node:crypto');
 const { define } = require('./registry');
 const store = require('../lib/store');
+const {issueStamp} = require('../lib/issue-time');
 const spc = require('../lib/spc');
 const { isOutOfSpec, hasUsableSpec } = require('./data');
 const { isOpen, deadlineTime, projectTiming } = require('../lib/quality-state');
@@ -314,8 +315,8 @@ define({
     const sheets = [];
     const add = (name, rows) => { if (rows && rows.length) sheets.push({ name, rows }); };
 
-    if (ds === 'issues' || ds === 'all') add('质量问题库', [['编号', '产品', '车间', '工位', '问题描述', '来源', '等级', '状态', '责任人', '关联项目', '登记时间', '关闭时间']].concat(
-      store.col('issues').all().map((i) => [i.id, i.model, i.workshop, i.station, i.title, i.source, i.severity, i.status, i.owner, i.projectId || '', (i.createdAt || '').slice(0, 10), i.closedAt ? i.closedAt.slice(0, 10) : ''])));
+    if (ds === 'issues' || ds === 'all') add('质量问题库', [['编号', '产品', '车间', '工位', '问题描述', '来源', '等级', '状态', '责任人', '关联项目', '登记时间', '关闭时间', '发生时间']].concat(
+      store.col('issues').all().map((i) => [i.id, i.model, i.workshop, i.station, i.title, i.source, i.severity, i.status, i.owner, i.projectId || '', issueStamp(i.createdAt || i.ts), issueStamp(i.closedAt), issueStamp(i.occurredAt)])));
     if (ds === 'projects' || ds === 'all') add('改进项目', [['编号', '项目名称', '产品', '车间', '责任人', '等级', '当前阶段', '进度', '截止日期', '是否超期', '来源问题', '预估收益(万元)']].concat(
       store.col('projects').all().map((row) => projectTiming(row)).map((p) => [p.id, p.title, p.model, p.workshop, p.owner, p.severity, p.stage, p.progress + '%', (p.dueAt || '').slice(0, 10), p.overdue ? '超期' : '正常', p.issueId, p.benefitEstimate])));
     if (ds === 'measurements' || ds === 'all') {

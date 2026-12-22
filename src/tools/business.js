@@ -6,6 +6,7 @@
  */
 const { define } = require('./registry');
 const store = require('../lib/store');
+const {issueStamp,issueTime} = require('../lib/issue-time');
 const stats = require('../lib/stats');
 const retrieval = require('../lib/retrieval');
 const { randomUUID } = require('node:crypto');
@@ -82,13 +83,13 @@ define({
     if (args.status) rows = rows.filter((r) => (r.status || '').indexOf(args.status) >= 0);
     if (args.owner) rows = rows.filter((r) => r.owner === args.owner);
     if (args.projectId) rows = rows.filter((r) => r.projectId === args.projectId);
-    if (args.days) { const since = new Date(Date.now() - args.days * 86400000).toISOString(); rows = rows.filter((r) => r.createdAt >= since); }
-    rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    if (args.days) { const since = Date.now() - args.days * 86400000; rows = rows.filter((r) => issueTime(r.createdAt || r.ts) >= since); }
+    rows.sort((a, b) => (issueTime(b.createdAt || b.ts)||0) - (issueTime(a.createdAt || a.ts)||0));
     const limit = args.limit || 20;
     return {
       ok: true, 数据来源: '平台质量问题库', 命中数: rows.length, 返回: Math.min(rows.length, limit),
       统计: { 按等级: countBy(rows, 'severity'), 按车间: countBy(rows, 'workshop'), 按状态: countBy(rows, 'status') },
-      问题清单: rows.slice(0, limit).map((r) => ({ 编号: r.id, 产品: r.model, 车间: r.workshop, 工位: r.station, 问题: r.title, 来源: r.source, 等级: r.severity, 状态: r.status, 责任人: r.owner, 关联项目: r.projectId || '无', 登记时间: (r.createdAt || '').slice(0, 10) })),
+      问题清单: rows.slice(0, limit).map((r) => ({ 编号: r.id, 产品: r.model, 车间: r.workshop, 工位: r.station, 问题: r.title, 来源: r.source, 等级: r.severity, 状态: r.status, 责任人: r.owner, 关联项目: r.projectId || '无', 登记时间: issueStamp(r.createdAt || r.ts), 发生时间: issueStamp(r.occurredAt), 时区: '北京时间' })),
     };
   },
 });
