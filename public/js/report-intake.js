@@ -24,7 +24,7 @@
       area('criterion','判定基准','如划痕深度大于 0.15 mm',500,2)+
       area('containment','现场已经做了什么','如已隔离、全检或停线，尚未处理可留空',500,2)+
       input('source','来源','如客户反馈','list="ri-sources"')+input('owner','责任人','可留空，稍后指派','list="ri-owners"')+
-      input('occurredAt','发生时间（北京时间）','','type="datetime-local"')+
+      '<label><b>发生时间（北京时间）</b><input data-field="occurredAt" type="datetime-local" aria-describedby="ri-time-note"><small id="ri-time-note"></small></label>'+
       '<datalist id="ri-products">'+opts(products)+'</datalist><datalist id="ri-shops">'+opts(shops)+'</datalist><datalist id="ri-owners">'+opts(owners)+'</datalist>'+
       '<datalist id="ri-sources">'+opts(['现场','客户反馈','检验','来料','MES','AI 质检','市场'])+'</datalist></div>';
   }
@@ -57,6 +57,11 @@
     const close=$('.dm-close');
     close.setAttribute('role','button');close.tabIndex=0;close.setAttribute('aria-label','关闭');
     close.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();close.click()}};
+    const time=$('[data-field=occurredAt]'),timeNote=$('#ri-time-note');
+    time.addEventListener('input',()=>{
+      time.dataset.source='edited';
+      timeNote.textContent=time.value?'已手动修改':'已手动清空';
+    });
     const severity=$('[data-field=severity]');
     const risk=()=>{for(const r of root.querySelectorAll('[name=ri-risk]'))r.checked=r.value===severity.value};
     root.addEventListener('change',e=>{if(e.target.name==='ri-risk')severity.value=e.target.value});
@@ -75,6 +80,9 @@
         (r.matches?.length?'<details class="ri-similar"><summary>发现 '+r.matches.length+' 条相似事项，展开核对</summary>'+
           r.matches.map(x=>'<p>'+esc(x.编号)+'　'+esc(x.问题)+' · '+esc(x.状态)+'</p>').join('')+'</details>':'');
       for(const el of root.querySelectorAll('[data-field]'))el.value=r.fields[el.dataset.field]??'';
+      time.dataset.source=r.manual?'manual':r.occurrenceSource;
+      timeNote.textContent=({file:'取自文件，请核对',image:'取自图片，请核对',
+        request:'已填入点击「让小质整理」的时间',manual:'未修改时以确认登记的时间为准'})[time.dataset.source]||'';
       risk();reviewed=true;dirty=false;show(true);
     }
     const key=()=>JSON.stringify([text.value,w.IssuePhotos.names(panel)]);
@@ -85,7 +93,7 @@
     $('#ri-manual').onclick=()=>{
       if(reviewed)return show(true);
       const t=text.value.trim();
-      present({manual:true,fields:{title:t.split(/[。\n]/)[0].slice(0,100),description:t.slice(0,3600),severity:'B',source:'现场'}});
+      present({manual:true,fields:{occurredAt:UI.dt(Date.now()).replace(' ','T'),title:t.split(/[。\n]/)[0].slice(0,100),description:t.slice(0,3600),severity:'B',source:'现场'}});
     };
     $('#ri-back').onclick=()=>{show(false);$('#ri-manual').textContent='继续填表'};
     btn.onclick=async()=>{
@@ -94,12 +102,14 @@
       const input=key();
       if(reviewed&&input===lastInput)return show(true);
       if(dirty&&!confirm('重新整理将替换刚才手动修改的内容，继续吗？'))return;
+      // Capture before reading attachments or waiting for the model.
+      const requestedAt=new Date().toISOString();
       const old=btn.innerHTML;
       btn.disabled=true;btn.textContent='正在整理…';error.textContent='';$('.dm-body').inert=true;
       $('#ri-manual').disabled=$('.ri-import').disabled=true;
       try{
         const payload=await w.IssuePhotos.analysis(panel);
-        const r=await API.post('/qip-real-workbench/api/issues/draft',{text:text.value,...payload},controller.signal);
+        const r=await API.post('/qip-real-workbench/api/issues/draft',{text:text.value,requestedAt,...payload},controller.signal);
         if(!root.isConnected)return;
         $('.dm-body').inert=false;lastInput=input;present(r);
       }catch(e){
@@ -111,6 +121,9 @@
   }
   function read(panel){
     const body=readForm(panel);
+    if(panel.querySelector('[data-field=occurredAt]').dataset.source==='manual'){
+      body.occurredAt=UI.dt(Date.now()).replace(' ','T');
+    }
     for(const el of panel.querySelectorAll('[data-field]')){
       if(!el.reportValidity())return;
       if(typeof body[el.dataset.field]==='string')body[el.dataset.field]=body[el.dataset.field].trim();

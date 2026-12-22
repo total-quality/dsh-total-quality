@@ -9,9 +9,9 @@ Quanzhi brings issue tracking, production measurements, supplier and R&D records
 
 ## Getting started
 
-**The main branch contains version 2.0.72 for local workspaces.** Each quality tool starts a separate Xiaozhi conversation. This revision also fixes control charts, Beijing timestamps, sample approval dates, and sample removal. For these changes, [download the source](https://github.com/total-quality/dsh-total-quality/archive/refs/heads/main.zip) and [install it locally](本机独立安装说明.md). The chat instructions below use a previously published package.
+**The main branch contains version 2.0.73 for local workspaces.** Each quality tool starts a separate Xiaozhi conversation. This revision also fixes control charts, Beijing timestamps, sample approval dates, and sample removal. For these changes, [download the source](https://github.com/total-quality/dsh-total-quality/archive/refs/heads/main.zip) and [install it locally](本机独立安装说明.md). The chat instructions below use a previously published package.
 
-Report a quality issue in your own words or attach a complaint or photo. Xiaozhi prepares an editable draft and checks for similar incidents. Review the fields and confirm to create the issue, or fill in the form yourself.
+Report a quality issue in your own words or attach a complaint or photo. Xiaozhi prepares an editable draft and checks for similar incidents. Review the fields and confirm to create the issue, or fill in the form yourself. The editable incident time comes from the attachment when available. Otherwise it defaults to the moment you asked Xiaozhi to prepare the draft, or the time of confirmation for a manual report. All times are shown in Beijing time.
 
 ### Install from a DeepSeek Harness chat
 

@@ -79,3 +79,53 @@ test('invalid files rejected, attachment staged per draft and saved only with th
   const result=repo.commit(request,[entry],items=>({ok:true,items}));
   assert.deepEqual(create(dir).read(result.items[0]),bytes);
 });
+
+const requestedAt='2026-12-22T16:01:59.000Z';
+const modelTime=(occurredAt,occurredAtSource)=>({async complete(){
+  return {text:JSON.stringify({title:'门板变形',occurredAt,occurredAtSource})};
+}});
+test('draft time is the Beijing minute of the click without attachment evidence',async()=>{
+  const text='原文中有日期 2026-10-11 12:25，门板变形';
+  for(const files of [[],[file('投诉.txt','发函时间：2026-10-11 12:25\n发生日期：2026-10-10\n要求回复：2026-10-12 15:00\n问题：门板变形')]]){
+    const r=await draft({text,files,requestedAt},{similar,llm:modelTime('2026-10-11T12:25','file')});
+    assert.equal(r.fields.occurredAt,'2026-12-23T00:01');
+    assert.equal(r.occurrenceSource,'request');
+  }
+});
+test('explicit event time in a file takes precedence over unrelated times, model guesses and text',async()=>{
+  const text='收到客户文件 2026-12-22 15:30，请登记';
+  for(const [raw,expected] of [
+    ['发现时间：2026-12-20 10:30\n发生时间：2026-12-20 09:00','2026-12-20T09:00'],
+    ['问题发生时间：2026年12月20日下午3点09分','2026-12-20T15:09'],
+    ['发函时间：2026-12-21 16:00\n异常发生时间：2026年12月20日 9时08分\n问题：门板变形','2026-12-20T09:08'],
+    ['2026/12/19 8:23 巡检发现门板变形','2026-12-19T08:23'],
+    ['故障发生于 2026-12-19T23:16:03Z，门板变形','2026-12-20T07:16'],
+    ['发现时间：2026-12-20T05:02:01+07:00','2026-12-20T06:02'],
+  ]){
+    const files=[file('报告.txt',raw)];
+    const r=await draft({text,files,requestedAt},{similar,llm:modelTime('2026-12-22T15:30','file')});
+    assert.equal(r.fields.occurredAt,expected);
+    assert.equal(r.occurrenceSource,'file');
+  }
+  const modelDraft=await draft({text,files:[file('现场记录.txt','异响首次记录于 2026/12/21 09:51。')],requestedAt},
+    {similar,llm:modelTime('2026-12-21T09:51','file')});
+  assert.equal(modelDraft.fields.occurredAt,'2026-12-21T09:51');
+  const files=[file('投诉.csv','问题描述,发生时间,截止时间\n门板变形,2026-12-20 09:01,2026-12-22 12:30\n裂纹,2026-12-21 09:02,')];
+  const r=await draft({text,files,requestedAt},{similar});
+  assert.equal(r.fields.occurredAt,'2026-12-20T09:01');
+});
+test('photo event must have a real calendar date and time and a successful image read',async()=>{
+  const body={text:'门板变形',images:[png],requestedAt};
+  const r=await draft(body,{llm:modelTime('2026-12-21T18:02:00Z','image'),similar});
+  assert.equal(r.fields.occurredAt,'2026-12-22T02:02');
+  assert.equal(r.occurrenceSource,'image');
+  for(const value of ['','2026-02-30T12:40','2026-02-28','2026-12-12T27:00']){
+    const result=await draft(body,{llm:modelTime(value,'image'),similar});
+    assert.equal(result.fields.occurredAt,'2026-12-23T00:01');
+  }
+  const partial=await draft(body,{similar,llm:{async complete({photos}){
+    if(photos.length)throw Error('no vision');
+    return modelTime('2026-01-01T10:00','image').complete();
+  }}});
+  assert.equal(partial.fields.occurredAt,'2026-12-23T00:01');
+});
