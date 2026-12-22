@@ -1,0 +1,35 @@
+.ip-picker .fc{min-width:0}
+.ip-line{display:flex;align-items:center;gap:10px}
+.ip-line .ip-add{display:inline-flex;align-items:center;gap:4px;color:#1853bc;border-color:#bbd3ff;background:#f5f9ff}
+.ip-add span{font-size:17px;line-height:1}
+.ip-count,.ip-meta,.ip-notice,.ip-gallery b span{font-size:12px;line-height:1.65;color:#587095;font-weight:400}
+.ip-meta{margin-top:6px}
+.ip-notice{color:#1958bb}
+.ip-gallery{margin:14px 0}
+.ip-gallery b span{margin-left:6px}
+.ip-grid{display:flex;flex-wrap:wrap;gap:10px}
+.ip-grid:not(:empty){margin-top:10px;padding-right:4px}
+.ip-tile{position:relative;width:96px;max-width:calc(33.33% - 7px);aspect-ratio:4/3}
+.ip-picker .ip-tile{width:76px;aspect-ratio:1}
+.ip-thumb{display:block;width:100%;height:100%;padding:0;overflow:hidden;border:1px solid #d6e3f8;border-radius:9px;background:#edf4fd;cursor:zoom-in}
+.ip-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.ip-thumb:hover,.ip-thumb:focus-visible{outline:2px solid #3777ed;outline-offset:1px}
+.ip-thumb.ip-failed img{display:none}
+.ip-thumb.ip-failed:after{content:"点击重试";color:#1853bc;font-size:12px}
+.ip-remove{position:absolute;top:-6px;right:-6px;display:grid;place-content:center;width:22px;height:22px;padding:0;color:white;background:#253958e6;border:2px solid #fff;border-radius:50%;font-size:16px;line-height:1;cursor:pointer}
+.ip-remove:hover{background:#ce3544}
+.ip-view[open]{display:flex;flex-direction:column;box-sizing:border-box;margin:auto;width:96vw;max-width:1500px;height:94vh;height:94dvh;max-height:96dvh;border:0;border-radius:14px;padding:0;background:#0c1627;color:white;overflow:hidden}
+.ip-view::backdrop{background:#050d1edb}
+.ip-top,.ip-bottom{display:flex;align-items:center;gap:20px;font-size:14px;flex:none;padding:10px 16px}
+.ip-top{justify-content:space-between}
+.ip-top span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ip-bottom{justify-content:center;font-variant-numeric:tabular-nums}
+.ip-view button{flex:none;width:38px;height:38px;padding:0;border:1px solid #ffffff40;border-radius:50%;color:#fff;background:#ffffff12;font-size:26px;line-height:1;cursor:pointer}
+.ip-view button:hover{background:#ffffff30}
+.ip-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ip-stage img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.ip-stage span{color:#c1d4ee}
+.ip-stage span:empty{display:none}
+.rk-flow:has(.ip-gallery) .rk-log{white-space:normal}
+.rk-flow:has(.ip-gallery) .rk-log>div{white-space:pre-line}
+.rk-log a{overflow-wrap:anywhere}

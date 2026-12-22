@@ -124,7 +124,22 @@ async function pdfText(buf) {
     '    total += len(data)',
     '    if total >= 6_000_000: break',
   ].join('\n');
-  return runPdfReader('python', ['-c', code], buf);
+  const text=await runPdfReader('python', ['-c', code], buf);
+  // Some CJK fonts without a Unicode map yield a stream of control characters.
+  const readable=s=>s.trim() && !/[\u0000-\u0008\u000e-\u001f\u007f-\u009f\uFFFD]/.test(s);
+  if(readable(text)) return text;
+  const alternate=[
+    'import pymupdf, sys',
+    'pdf = pymupdf.open(stream=sys.stdin.buffer.read(), filetype="pdf")',
+    'remaining = 6000000',
+    'for page in pdf:',
+    '    data = (page.get_text() + "\\n").encode("utf-8")[:remaining]',
+    '    sys.stdout.buffer.write(data)',
+    '    remaining -= len(data)',
+    '    if not remaining: break',
+  ].join('\n');
+  const fallback=await runPdfReader('python',['-c',alternate],buf);
+  return readable(fallback)?fallback:'';
 }
 async function extract(filename, buf) {
   const ext = path.extname(filename).toLowerCase();

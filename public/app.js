@@ -376,11 +376,15 @@ global.Scale = {
           ['关联项目', x.projectId ? tag(x.projectId, 'blue') : '—'], ['AI 相似度', Number.isFinite(x.aiSimilarity) ? x.aiSimilarity.toFixed(2) : '—'],
           ['批次',esc(x.batch || '—')],['发生时间',esc(dt(x.occurredAt || x.createdAt))],['关闭时间', x.closedAt ? dt(x.closedAt) : '—'],
           ['问题描述', esc(x.description || '—'), true],
+          ...(Object.hasOwn(x,'total')||x.criterion ? [
+            ['不良数量',esc(String(x.quantity??'—'))],['涉及总数',esc(String(x.total??'—'))],
+            ['判定基准',esc(x.criterion||'—'),true],['现场措施',esc(x.containment||'—'),true],
+          ] : []),
           ['检测方式', esc(x.detectMethod || '—'), true],
           ...(x.sourceFiles?.length ? [['原件依据', x.sourceFiles.map((file) =>
             '<a href="/qip-real-workbench/api/enterprise-kb/files/'+encodeURIComponent(file.id)+'" download>'+esc(file.name)+'</a>' +
             esc([file.sheet,file.line && '第 '+file.line+' 行',file.part && '片段 '+file.part].filter(Boolean).map((part)=>' · '+part).join(''))).join('<br>'),true]] : []),
-        ]) + QualityWorkflow.caseReviewMarkup(x,true),
+        ]) + global.IssuePhotos.local(x) + QualityWorkflow.caseReviewMarkup(x,true),
         footer: `${act('AI 根因分析', 'issueRootCause', { id:x.id }, 'btn btn-ai')}
                  ${act('升级为 8D 项目', 'projectFromIssue', { id: x.id }, 'btn btn-primary')}
                  ${x.projectId ? act('查看项目', 'projectDetail', { id: x.projectId }, 'btn') : ''}
@@ -437,36 +441,19 @@ global.Scale = {
       await API.put('/qip-real-workbench/api/issues/' + encodeURIComponent(a.id), body);
       closeModal(); toast('已保存', 'ok'); refresh();
     },
-    newIssue: () => {
-      modal({
-        width: 'narrow', title: '发现问题',
-        sub: '保存时会自动做同构去重与相似案例匹配',
-        body: `<div class="form-row"><div class="fl">问题简述 *</div><div class="fc">${UI.input('title', '', { placeholder: '一句话描述' })}</div></div>
-               <div class="form-row"><div class="fl">详细描述</div><div class="fc">${UI.input('description', '', { type: 'textarea', rows: 3, placeholder: '现象、量化数据、发生时间、涉及批次/台数' })}</div></div>
-               <div class="form-row"><div class="fl">产品</div><div class="fc">${UI.input('model', PD()[0], { type: 'select', options: PD() })}</div></div>
-               <div class="form-row"><div class="fl">车间</div><div class="fc">${UI.input('workshop', WS()[3], { type: 'select', options: WS() })}</div></div>
-               <div class="form-row"><div class="fl">工位</div><div class="fc">${UI.input('station', '', {})}</div></div>
-               <div class="form-row"><div class="fl">批次</div><div class="fc">${UI.input('batch','',{})}</div></div>
-               <div class="form-row"><div class="fl">发生时间</div><div class="fc">${UI.input('occurredAt','',{type:'datetime-local'})}</div></div>
-               <div class="form-row"><div class="fl">来源</div><div class="fc">${UI.input('source', '现场', { type: 'select', options: ['现场', 'MES', 'AI 质检', '检验', '市场'] })}</div></div>
-               <div class="form-row"><div class="fl">等级</div><div class="fc">${UI.input('severity', 'B', { type: 'select', options: [{ value: 'A', label: 'A（安全/法规/已流出）' }, { value: 'B', label: 'B（批量风险）' }, { value: 'C', label: 'C（个案）' }] })}</div></div>
-               <div class="form-row"><div class="fl">责任人</div><div class="fc">${UI.input('owner', '', {})}</div></div>
-               <div class="imp-hint" style="margin:14px 0 0;">
-                 <span class="big">📱 可以手机拍拍拍导入问题</span>
-                 <span class="imp-sub">批量时也可直接用 Excel / CSV 一键导入，表头写「问题描述、产品、车间、工位、来源、等级、责任人」即可。</span>
-               </div>`,
-          footer: `${act('取消', '__closeModal', {}, 'btn')}${act('批量导入问题', 'importFile', { target: 'issues' }, 'btn')}${act('保存并查重', 'issueCreate', {}, 'btn btn-primary')}`,
-      });
-    },
+    newIssue: () => global.ReportIntake.open({products:PD(),shops:WS()}),
     issueCreate: async () => {
       const panel = document.querySelector('.dm-panel');
       if (!panel || panel.dataset.submitting) return;
-      const body = UI.readForm(panel);
-      if (!body.title) return toast('请填写问题简述', 'warn');
+      const body = global.ReportIntake.read(panel);
+      if (!body) return;
+      const saveButton=panel.querySelector('[data-act=issueCreate]');
+      const label=saveButton.textContent;
       try {
         panel.dataset.submitting = '1';
-        panel.dataset.request ||= crypto.randomUUID();
-        const r = await API.post('/qip-real-workbench/api/issues', {...body,clientRequestId:panel.dataset.request});
+        panel.inert=true;
+        const photos=await global.IssuePhotos.prepare(panel);
+        const r = await API.post('/qip-real-workbench/api/issues', {...body,...photos,clientRequestId:panel.dataset.request});
         if (!panel.isConnected) { toast('已保存'); return; }
         closeModal();
         const res = { 同构问题: r.去重检测?.疑似同构, 重复发生判定: r.定级建议, 知识库匹配: r.知识库匹配 };
@@ -481,7 +468,8 @@ global.Scale = {
           footer: `${act('升级为 8D 项目', 'projectFromIssue', { id: r.row.id }, 'btn btn-primary')}${act('让 AI 分析', 'issueAi', { id: r.row.id, title: body.title }, 'btn btn-ai')}${act('关闭', '__closeModal', {}, 'btn')}`,
         });
         refresh();
-      } catch (e) { delete panel.dataset.submitting; toast('发现问题失败：' + e.message, 'err'); }
+      } catch (e) { toast('发现问题失败：' + e.message, 'err'); }
+      finally { delete panel.dataset.submitting; panel.inert=false; saveButton.textContent=label; }
     },
     issueAi: (a) => { closeModal(); Actions.aiQuick({ q: '针对新发现的问题 ' + a.id + '（' + a.title + '），请给出：①同构问题与重复发生判断 ②按置信度排序的根因假设与验证方法 ③临时围堵措施 ④是否需要升级为 8D 项目' }); },
     filterIssues: () => toast('列表已按条件显示全部问题', 'ok'),

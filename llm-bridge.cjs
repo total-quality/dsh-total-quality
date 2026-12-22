@@ -74,7 +74,7 @@ function createBridge(ctx) {
   }
 
   /** 流式调用一次模型，返回完整文本。 */
-  async function invoke({ system, user, maxTokens = 3200, signal, onDelta, keepPartial = false, reasoning: useReasoning, photo }) {
+  async function invoke({ system, user, maxTokens = 3200, signal, onDelta, keepPartial = false, reasoning: useReasoning, photo, photos = photo ? [photo] : [] }) {
     signal?.throwIfAborted();
     const first = selection();
     if (!first) throw noModelError();
@@ -96,7 +96,7 @@ function createBridge(ctx) {
       info = fallback;
       call = await prepare(fallback, maxTokens, signal, useReasoning);
     }
-    if (photo && call.inputModalities?.includes('image') !== true) {
+    if (photos.length && call.inputModalities?.includes('image') !== true) {
       const fallback=harnessSelection();
       if (fallback && (fallback.provider!==info.provider || fallback.model!==info.model)) {
         call=await prepare(fallback,maxTokens,signal,useReasoning);
@@ -107,13 +107,15 @@ function createBridge(ctx) {
       }
     }
     const content = [{type:'text',text:outbound(String(user))}];
-    if (photo) {
+    if (photos.length) {
       const attachments = ctx.get('attachments');
       if (typeof attachments?.saveImage!=='function') throw Object.assign(new Error('当前 DSH 未启用图片处理服务'),{status:409});
-      signal?.throwIfAborted();
-      const attachment=await attachments.saveImage(photo);
-      signal?.throwIfAborted();
-      content.push({type:'image',attachment});
+      for (const image of photos) {
+        signal?.throwIfAborted();
+        const attachment = await attachments.saveImage(image);
+        signal?.throwIfAborted();
+        content.push({type:'image',attachment});
+      }
     }
 
     let text = '';

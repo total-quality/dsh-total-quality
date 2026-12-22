@@ -242,6 +242,47 @@ function publicSettings() {
 /* 路由表                                                             */
 /* ================================================================== */
 const routes = [];
+const photoFiles = require('./src/lib/issue-photos');
+const issuePhotos = photoFiles.create(DATA_DIR);
+route('POST', /^\/api\/issues\/photos\/([a-f0-9-]{36})$/, async (req,res,request)=>{
+  if (req.employeeWorkbench) return sendJson(res,403,{ok:false,error:'当前工作台不可用'});
+  if (Number(req.headers['content-length'])>photoFiles.maxBytes)
+    return sendJson(res,413,{ok:false,error:'每张图片不能超过 10 MB'});
+  const bytes=await readBody(req,photoFiles.maxBytes);
+  sendJson(res,200,{ok:true,id:issuePhotos.stage(request,bytes)});
+});
+route('GET', /^\/api\/issues\/([^/]+)\/photos\/([a-f0-9-]{36})$/, async (req,res,id,photoId)=>{
+  if (req.employeeWorkbench) return notFound('图片不存在');
+  const row=store.col('issues').get(id);
+  const photo=row?.photos?.find(p=>p.id===photoId);
+  if(reportFiles.docName(photo?.name))return reportFiles.sendDocument(res,photo.name,issuePhotos.read(photo));
+  photoFiles.sendPhoto(res,issuePhotos.read(photo));
+});
+const reportDraft=require('./src/lib/report-draft');
+const reportFiles=require('./src/lib/report-files');
+route('POST', /^\/api\/issues\/draft$/, async (req,res)=>{
+  management(req);
+  if(req.employeeWorkbench)return sendJson(res,403,{ok:false,error:'当前工作台不可用'});
+  const body=await readJson(req);
+  const mask=store.getSetting('agent.maskSensitive',true)?agent.maskSensitive:v=>v;
+  const out=await reportDraft.draft(body,{llm:runtime.llm,naming:currentNaming(),mask,
+    similar:async description=>{
+      const result=registry.get('issue_similar_check').run({description,topK:3});
+      return result.同构问题.filter(x=>x.相似度>=0.45);
+    }});
+  sendJson(res,200,out);
+});
+route('POST', /^\/api\/issues\/documents\/([a-f0-9-]{36})$/, async (req,res,request)=>{
+  management(req);
+  if(req.employeeWorkbench)return sendJson(res,403,{ok:false,error:'当前工作台不可用'});
+  const {name,data}=await readJson(req);
+  if(!reportFiles.docName(name)||typeof data!=='string'||data.length>14*1024*1024)
+    return sendJson(res,400,{ok:false,error:'文件无效或超过 10 MB'});
+  const bytes=Buffer.from(data,'base64');
+  if(bytes.toString('base64')!==data)return sendJson(res,400,{ok:false,error:'文件内容无效'});
+  sendJson(res,200,{ok:true,id:issuePhotos.stage(request,bytes,name)});
+});
+
 function route(method, pattern, handler) { routes.push({ method, pattern, handler }); }
 function match(method, pathname) {
   for (const r of routes) {
@@ -666,7 +707,13 @@ Object.keys(WRITABLE).forEach((col) => {
       if (clientRequestId !== undefined && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(clientRequestId))) {
         return sendJson(res,400,{ok:false,error:'提交编号无效，请重新打开上报表单'});
       }
-      const digest = clientRequestId && createHash('sha256').update(JSON.stringify(doc)).digest('hex');
+      for(const key of ['total','criterion'])if(body[key]!==undefined)doc[key]=body[key];
+      const extra=reportDraft.validateFields(doc);
+      const selected=body.photos;
+      if (selected && (req.employeeWorkbench || !clientRequestId || !Array.isArray(selected)))
+        return sendJson(res,400,{ok:false,error:'附件需要有效的事项草稿'});
+      const withPhotos=selected?.length>0;
+      const digest = clientRequestId && createHash('sha256').update(JSON.stringify(withPhotos?[doc,selected]:doc)).digest('hex');
       if (req.employeeWorkbench) {
         if (actor?.workshop) doc.workshop = actor.workshop;
         if (doc.workshop) validateWorkshop(doc.workshop);
@@ -681,14 +728,11 @@ Object.keys(WRITABLE).forEach((col) => {
         doc.occurredAt=dataImport.parseDate(doc.occurredAt);
         if (!doc.occurredAt) return sendJson(res,400,{ok:false,error:'请核对异常发生日期和时间'});
       }
-      const result = store.transaction(() => {
-        if (clientRequestId) {
-          const prior = store.col('issues').one((row) => row.employeeRequestId === clientRequestId && row.reporterMemberId === memberId);
-          if (prior) {
-            if (prior.employeeRequestHash !== digest) throw Object.assign(new Error('这份草稿已提交，重试请使用原内容'), {status:409});
-            return {ok:true,row:prior,duplicate:true};
-          }
-        }
+      const prior = clientRequestId && store.col('issues').one(row =>
+        row.employeeRequestId===clientRequestId && row.reporterMemberId===memberId);
+      if (prior && prior.employeeRequestHash!==digest)
+        return sendJson(res,409,{ok:false,error:'这份草稿已提交，重试请使用原内容'});
+      const save=photos=>store.transaction(() => {
         const registered = registry.get('issue_create').run(doc, {
         reporterMemberId: memberId, reporterName: actor?.name || '本机使用者',
         issueFilter: req.employeeWorkbench ? (row) => {
@@ -696,14 +740,18 @@ Object.keys(WRITABLE).forEach((col) => {
           return access?.assigned || access?.submitted;
         } : undefined,
         });
-        if (registered.ok && (clientRequestId || req.employeeWorkbench || doc.batch || doc.occurredAt)) {
+        if (registered.ok && (Object.keys(extra).length || clientRequestId || req.employeeWorkbench || doc.batch || doc.occurredAt)) {
           registered.row=store.col('issues').update(registered.row.id,{
+            ...extra,
+            ...(photos ? {photos} : {}),
             ...(clientRequestId ? {employeeRequestId:clientRequestId,employeeRequestHash:digest} : {}),
             ...(req.employeeWorkbench?{reviewRequired:true}:{}),batch:String(doc.batch||'').trim().slice(0,120),occurredAt:doc.occurredAt||'',
           });
         }
         return registered;
       });
+      const result=prior ? {ok:true,row:prior,duplicate:true} :
+        withPhotos ? issuePhotos.commit(clientRequestId,selected,save) : save();
       const receipt = result.ok && {issueId:result.row.id,receivedAt:result.row.createdAt,destination:destination.label};
       const response = req.employeeWorkbench && result.ok
         ? {ok:true,row:workbench.issueView(result.row,actor),receipt,duplicate:!!result.duplicate} : {...result,receipt};
@@ -4605,6 +4653,7 @@ function init() {
   ready = (async () => {
     const scale = currentScale();
     await store.init(DATA_DIR, { scale });
+    try { issuePhotos.sweep(); } catch { console.warn('[qip] 暂存附件稍后清理'); }
     fs.mkdirSync(OUTPUT_DIR, { recursive: true });
     await qmsTemplates.migrateLegacy();
     qmsJobs.recover();
