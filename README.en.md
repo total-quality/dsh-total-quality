@@ -9,7 +9,7 @@ Quanzhi brings issue tracking, production measurements, supplier and R&D records
 
 ## Getting started
 
-**The main branch contains version 2.0.73 for local workspaces.** Each quality tool starts a separate Xiaozhi conversation. This revision also fixes control charts, Beijing timestamps, sample approval dates, and sample removal. For these changes, [download the source](https://github.com/total-quality/dsh-total-quality/archive/refs/heads/main.zip) and [install it locally](本机独立安装说明.md). The chat instructions below use a previously published package.
+**The main branch contains version 2.0.73 for local workspaces.** Each quality tool starts a separate Xiaozhi conversation. This revision also fixes control charts, Beijing timestamps, sample approval dates, and sample removal. To build from source, [download the source](https://github.com/total-quality/dsh-total-quality/archive/refs/heads/main.zip) and [install it locally](本机独立安装说明.md). The chat instructions below install the 2.0.73 release.
 
 Report a quality issue in your own words or attach a complaint or photo. Xiaozhi prepares an editable draft and checks for similar incidents. Review the fields and confirm to create the issue, or fill in the form yourself. The editable incident time comes from the attachment when available. Otherwise it defaults to the moment you asked Xiaozhi to prepare the draft, or the time of confirmation for a manual report. All times are shown in Beijing time.
 
@@ -22,13 +22,13 @@ Use plugin_manager in the current DSH profile to install and enable 全质开源
 Check all list_bundles pages for qip-real-workbench and dsh-total-quality first.
 If one is installed, enable that bundle and its entry. If both are installed, stop and tell me.
 Only if neither is installed, use install_bundle to install and enable this GitHub release
-https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.63/qip-real-workbench-2.0.63.tgz
+https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.73/qip-real-workbench-2.0.73.tgz
 If the GitHub connection or download fails, check both bundles again.
-Only if neither is installed, use install_bundle to install and enable dsh-total-quality@2.0.63.
+Only if neither is installed, use install_bundle to install and enable dsh-total-quality@2.0.73.
 Check all relevant list_plugins pages and report the installed version, activation status, any error and whether a restart is needed.
 ```
 
-- **Manual installation** — For a new installation, open **Plugins → Add Plugin** and enter `dsh-total-quality@2.0.63`. Choose one channel only. Keep any newer version you already have.
+- **Manual installation** — For a new installation, open **Plugins → Add Plugin** and enter `dsh-total-quality@2.0.73`. Choose one channel only. Keep any newer version you already have.
 - **Verification** — Click **全质开源质量平台** in the DSH sidebar and check that the [welcome screen](安装说明.md#安装成功后的界面) or Today workspace opens. Save your work and restart DSH if prompted.
 - **Missing sidebar entry** — Check both the bundle and its individual plugin entry. For npm version 2.0.60, update through the same channel to 2.0.61 or a newer compatible release. See the [troubleshooting guide in Chinese](安装说明.md#侧栏没有全质开源质量平台).
 

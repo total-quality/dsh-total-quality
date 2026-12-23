@@ -22,7 +22,7 @@
 
 **当前源码为 2.0.73 本机版。** 企业文件和事项在本机管理。质量工具切换时，小质会新开对话并填入当前工具的问题。此版本也修复了控制图绘制、北京时间显示、示例审批时间和示例数据清理。
 
-要使用这次更新，请[下载当前源码](https://github.com/total-quality/dsh-total-quality/archive/refs/heads/main.zip)，解压后按[本机源码安装](本机独立安装说明.md)操作。下方对话指令使用已发布的安装包，版本可能与源码不同。
+如需从源码安装，请[下载当前源码](https://github.com/total-quality/dsh-total-quality/archive/refs/heads/main.zip)，解压后按[本机源码安装](本机独立安装说明.md)操作。下方对话指令使用 2.0.73 正式发布包。
 
 ### 在 DeepSeek Harness 对话中安装
 
@@ -33,12 +33,12 @@
 分页查 list_bundles，找 qip-real-workbench 和 dsh-total-quality。
 只装了一份就检查并启用原包及其条目。两份都有请停下并告知我。
 两者都未安装时，才用 install_bundle 安装并启用下方的 GitHub 发布包。
-https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.63/qip-real-workbench-2.0.63.tgz
-若 GitHub 连接或下载失败，重新确认两个包都未安装后，改用 install_bundle 安装并启用 dsh-total-quality@2.0.63。
+https://github.com/total-quality/dsh-total-quality/releases/download/v2.0.73/qip-real-workbench-2.0.73.tgz
+若 GitHub 连接或下载失败，重新确认两个包都未安装后，改用 install_bundle 安装并启用 dsh-total-quality@2.0.73。
 请分页核对 list_plugins 中的条目是否已加载，告诉我版本、是否需要重启。如有失败，请给出具体错误。
 ```
 
-- **手动安装**　如果当前对话无法管理插件，且还没安装全质，可在「插件」→「添加插件」输入 `dsh-total-quality@2.0.63` 并确认。两种方式选一种即可，已装新版无需降级。
+- **手动安装**　如果当前对话无法管理插件，且还没安装全质，可在「插件」→「添加插件」输入 `dsh-total-quality@2.0.73` 并确认。两种方式选一种即可，已装新版无需降级。
 - **检查安装结果**　展开 DSH 左侧栏，点击「全质开源质量平台」，能打开[欢迎页](安装说明.md#安装成功后的界面)或「今天」工作台即可。若提示需要重启，先保存工作再重启 DSH。
 - **找不到入口**　如果 DSH 显示已安装却没有入口，尤其是 npm 版 2.0.60，请按[侧栏入口排查](安装说明.md#侧栏没有全质开源质量平台)检查。
 
