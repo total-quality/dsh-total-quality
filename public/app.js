@@ -247,12 +247,16 @@ global.Scale = {
     qtoolsRun: (a) => { if (global.QToolsViewApi) global.QToolsViewApi.run(a.key, a.name); },
     qtoolsAsk: (a) => { if (global.QToolsViewApi) global.QToolsViewApi.ask(a.name); },
     tdSearch: () => { if (global.TodayApi) global.TodayApi.search(); },
+    tdRisks: (a) => global.TodayApi.showRisks(a),
     tdBrief: async () => {
-      modal({ width: 'wide', title: '🤖 今天的完整晨报', sub: '全部数字来自本机数据库实时计算', body: loadingBlock('正在汇总…') });
+      const pending = modal({ width: 'wide', title: '🤖 今天的完整晨报', sub: '全部数字来自本机数据库实时计算', body: loadingBlock('正在汇总…') });
       try {
         const r = await API.get('/qip-real-workbench/api/kpi/morning');
+        if (!pending.isConnected) return;
         modal({ width: 'wide', title: '🤖 今天的完整晨报', sub: '数据截至 ' + ((r.snapshot && r.snapshot.dataAt) || ''), body: '<div style="font-size:12.5px;line-height:1.9;">' + md(r.markdown || '（暂无内容）') + '</div>', footer: act('关闭', '__closeModal', {}, 'btn') });
-      } catch (e) { modal({ width: 'narrow', title: '生成失败', body: esc(e.message) }); }
+      } catch (e) {
+        if (pending.isConnected) modal({ width: 'narrow', title: '生成失败', body: esc(e.message) });
+      }
     },
     cockpitKb: async (a) => {
       try {
@@ -745,7 +749,7 @@ global.Scale = {
       Object.assign(global.SpcState, { days: Number(a.days), data: null, error: '' });
       await go('spc');
     },
-    spcDetail: async (a) => { global.SpcState.charId = a.charId; global.SpcState.days = 7; await go('spc'); },
+    spcDetail: async (a) => { closeModal(); global.SpcState.charId = a.charId; global.SpcState.days = 7; await go('spc'); },
 
     /* ---------- 知识库 ---------- */
     kbSearch: async () => { const el = document.getElementById('kbQuery'); global.KBState.query = el ? el.value.trim() : ''; await go('knowledge'); },

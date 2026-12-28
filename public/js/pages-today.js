@@ -44,6 +44,34 @@
   function sevChip(s) {
     return tag(s || '—', s === 'A' ? 'red' : s === 'B' ? 'orange' : 'gray');
   }
+  function riskCard(risk) {
+    const links = [];
+    for (const id of risk.关联事项 || []) links.push(act('事项 ' + esc(id), 'issueDetail', { id }, 'btn btn-sm'));
+    for (const id of risk.关联项目 || []) links.push(act('项目 ' + esc(id), 'projectDetail', { id }, 'btn btn-sm'));
+    if (risk.特性编号) links.push(act('查看控制图', 'spcDetail', { charId: risk.特性编号 }, 'btn btn-sm'));
+    const location = [risk.车间, risk.产品].filter(Boolean).join(' · ');
+    const subject = risk.关联事项?.length || risk.关联项目?.length ? '' : risk.对象;
+    const level = risk.等级 === 'A' ? 'a' : risk.等级 === 'B' ? 'b' : 'c';
+    return '<article class="tz-risk ' + level + '">' +
+      '<header class="tz-risk-hd">' + sevChip(risk.等级) + '<strong>' + esc(risk.风险源) + '</strong>' +
+        (subject ? '<b>' + esc(subject) + '</b>' : '') +
+        (location ? '<span>' + esc(location) + '</span>' : '') + '</header>' +
+      '<p>' + esc(risk.描述) + '</p>' +
+      (risk.数据支撑 ? '<p class="tz-risk-evidence">' + esc(risk.数据支撑) + '</p>' : '') +
+      (risk.建议动作 ? '<p class="tz-risk-next"><b>建议动作</b>' + esc(risk.建议动作) + '</p>' : '') +
+      (links.length ? '<div class="tz-risk-links">' + links.join('') + '</div>' : '') +
+    '</article>';
+  }
+
+  function showRisks({ rows, asOf }) {
+    UI.modal({
+      title: '全部风险',
+      sub: '共 ' + rows.length + ' 项 · 扫描时间 ' + esc(dt(asOf)) + '（北京时间）',
+      body: rows.length ? rows.map(riskCard).join('') : empty('当前暂无质量风险'),
+      footer: act('关闭', '__closeModal', {}, 'btn'),
+    });
+  }
+
   function statusChip(s) {
     const map = { '已关闭': 'green', '整改中': 'blue', '监控中': 'orange' };
     return tag(s || '—', map[s] || 'gray');
@@ -90,7 +118,8 @@
 
       const k = ov?.kpi || {};
       const K = k.KPI || {};
-      const risks = morn?.risks?.['风险清单'] || [];
+      const risks = morn?.risks?.风险清单;
+      const scanReady = Array.isArray(risks) && morn.risks.ok !== false;
       const issues = work?.issues || {};
       const projects = work?.projects || {};
       const decide = projects.decisions || [];
@@ -101,7 +130,7 @@
         '</b> 起（其中 A 级 ' + issues.high + ' 起）；在推进课题 <b>' +
         projects.open + '</b> 个，超期 ' + projects.overdue + ' 个，按期完成率 ' + pct(K['项目按期率']) + '。'
         : '问题与项目台账暂时无法加载。');
-      if (!morn) {
+      if (!scanReady) {
         lines.push('风险扫描暂时无法加载，当前风险状态待核对。');
       } else if (risks.length) {
         const r0 = risks[0];
@@ -145,8 +174,10 @@
           '<div class="tz-brief-acts">' +
             act('＋ 报一件事', 'newIssue', {}, 'btn btn-primary') +
             act('接着说，我听着', 'openXiaozhi', {}, 'btn btn-soft') +
-            (morn ? act('看完整晨报', 'tdBrief', {}, 'btn btn-ghost') + act('看全部风险 ' + risks.length, 'tdBrief', {}, 'btn btn-ghost') : '') +
-            ((!ov || !morn || !work) ? act('重试加载', 'refreshPage', {}, 'btn btn-sm') : '') +
+            (morn ? act('看完整晨报', 'tdBrief', {}, 'btn btn-ghost') : '') +
+            // 按钮和清单共用同一次扫描，晨报正文只摘录前五项。
+            (scanReady ? act('看全部风险 ' + risks.length, 'tdRisks', { rows: risks, asOf }, 'btn btn-ghost') : '') +
+            ((!ov || !scanReady || !work) ? act('重试加载', 'refreshPage', {}, 'btn btn-sm') : '') +
           '</div>' +
         '</div>' +
 
@@ -261,6 +292,7 @@
      对外动作（app.js 的 Actions 转调这里）
      ================================================================== */
   global.TodayApi = {
+    showRisks,
     filter(a) {
       F.page = a.page || 1;
       if (a && a.reset) { F.status = ''; F.sev = ''; F.ws = ''; F.q = ''; }

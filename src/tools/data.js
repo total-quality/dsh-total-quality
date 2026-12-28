@@ -547,7 +547,7 @@ define({
           return (chartType === 'Xbar' ? 'X̄' : chartType) + ' 图准则 ' + rule;
         });
         risks.push({
-          风险源: '@SPC 判异', 对象: ch.id + ' ' + ch.name, 车间: ch.workshop, 产品: ch.model,
+          风险源: '@SPC 判异', 特性编号: ch.id, 对象: ch.id + ' ' + ch.name, 车间: ch.workshop, 产品: ch.model,
           等级: high.length ? 'A' : 'B',
           描述: '命中 ' + hits.length + ' 项判异：' + labels.join('、'),
           数据支撑: '近' + days + '日 ' + rows.length + ' 个测量值，控制限 ' + chart.limits.lcl.toFixed(3) + '~' + chart.limits.ucl.toFixed(3),
@@ -574,7 +574,8 @@ define({
     // 3) 超期项目
     const overdue = store.col('projects').all().map((p) => projectTiming(p,window.end)).filter((p) => p.overdue);
     if (overdue.length) {
-      risks.push({ 风险源: '改进项目管理', 对象: overdue.map((p) => p.id).join('、'), 等级: 'A', 描述: overdue.length + ' 个改进项目超期未关闭', 数据支撑: overdue.map((p) => p.id + ' 逾期 ' + p.overdueDays + ' 天').join('；'), 建议动作: '升级厂级 QRQC 并抄送科长' });
+      const ids = overdue.map((p) => p.id);
+      risks.push({ 风险源: '改进项目管理', 关联项目: ids, 对象: ids.join('、'), 等级: 'A', 描述: overdue.length + ' 个改进项目超期未关闭', 数据支撑: overdue.map((p) => p.id + ' 逾期 ' + p.overdueDays + ' 天').join('；'), 建议动作: '升级厂级 QRQC 并抄送科长' });
     }
     // 4) 重复问题
     const openIssues = store.col('issues').find((i) => isOpen(i,window.end));
@@ -584,7 +585,8 @@ define({
       (clusters[k] = clusters[k] || []).push(i);
     }
     Object.values(clusters).filter((c) => c.length >= 2).forEach((c) => {
-      risks.push({ 风险源: '重复问题聚类', 对象: c.map((x) => x.id).join('、'), 等级: 'B', 描述: c[0].workshop + '「' + c[0].title.slice(0, 12) + '」类问题重复发生 ' + c.length + ' 次', 数据支撑: '同构问题聚类', 建议动作: '升级为质量改进项目并做设计端横展' });
+      const ids = c.map((x) => x.id);
+      risks.push({ 风险源: '重复问题聚类', 关联事项: ids, 对象: ids.join('、'), 等级: 'B', 描述: c[0].workshop + '「' + c[0].title.slice(0, 12) + '」类问题重复发生 ' + c.length + ' 次', 数据支撑: '同构问题聚类', 建议动作: '升级为质量改进项目并做设计端横展' });
     });
     risks.sort((a, b) => (a.等级 === b.等级 ? 0 : a.等级 === 'A' ? -1 : 1));
     return { ok: true, 数据来源: '跨插件综合扫描（@SPC + @AQI + 本平台）', 扫描窗口: days + ' 天', 风险总数: risks.length, A级风险: risks.filter((r) => r.等级 === 'A').length, 风险清单: risks };
